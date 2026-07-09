@@ -25,6 +25,8 @@ import {
   AddSeasonStopHint,
   StaleLocationHintActions,
   StaleLocationHintToggle,
+  UnverifiedHintActions,
+  UnverifiedHintToggle,
 } from './overview/Hints'
 import { ReportButton } from './overview/ReportButton'
 import SaveToListButton from './overview/SaveToListButton'
@@ -205,13 +207,24 @@ const AuthorInfo = ({ locationData, user }) =>
     <AddedByInfo locationData={locationData} user={user} />
   )
 
-const UnverifiedInfo = () => {
+const UnverifiedInfo = ({ locationData }) => {
   const { t } = useTranslation()
+  const [expanded, setExpanded] = useState(false)
+
   return (
-    <IconBesideText>
-      <ErrorCircle color={theme.tag.unverified} size={20} />
-      <p style={{ color: theme.tag.unverified }}>{t('glossary.unverified')}</p>
-    </IconBesideText>
+    <>
+      <IconBesideText>
+        <ErrorCircle color={theme.tag.unverified} size={20} />
+        <p style={{ color: theme.tag.unverified }}>
+          {t('glossary.unverified')}
+        </p>
+        <UnverifiedHintToggle
+          expanded={expanded}
+          onToggle={() => setExpanded((prev) => !prev)}
+        />
+      </IconBesideText>
+      {expanded && <UnverifiedHintActions locationData={locationData} />}
+    </>
   )
 }
 
@@ -333,7 +346,9 @@ const EntryOverview = () => {
         {locationData.description && (
           <p dir="auto">{locationData.description}</p>
         )}
-        {locationData.unverified && <UnverifiedInfo />}
+        {locationData.unverified && (
+          <UnverifiedInfo locationData={locationData} />
+        )}
         <AddressInfo locationData={locationData} onClick={handleAddressClick} />
         <StreetViewInfo
           streetViewOpen={streetViewOpen}

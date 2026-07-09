@@ -188,7 +188,12 @@
       "over_x_years_ago": "Over {{yearsAgo}} years ago",
       "review_comment_placeholder_still_exists": "Still there!",
       "report_no_longer_exists": "Report no longer exists",
-      "report_comment_placeholder_no_longer_exists": "No longer exists"
+      "report_comment_placeholder_no_longer_exists": "No longer exists",
+      "unverified_may_be_inaccurate": "Could be inaccurate",
+      "unverified_everything_good": "All is good, verify",
+      "unverified_correct_position": "Correct the position",
+      "unverified_correct_location": "Correct the types",
+      "unverified_could_not_confirm": "Report does not exist"
     },
     "index": {
       "editmarker_html": "<b>Move to the position of the source.</b><br><br>Check the satellite view - the source may be visible from space!"

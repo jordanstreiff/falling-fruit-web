@@ -206,3 +206,79 @@ export const StaleLocationHintActions = ({ locationData, lastUpdatedDate }) => {
     </ExistenceActionsContainer>
   )
 }
+
+export const UnverifiedHintToggle = ({ expanded, onToggle }) => {
+  const { t } = useTranslation()
+  const { fullyOpenPaneDrawerIfMobile } = useLocationPane()
+
+  return (
+    <OldLabelInline
+      onClick={(e) => {
+        e.stopPropagation()
+        fullyOpenPaneDrawerIfMobile()
+        onToggle()
+      }}
+      role="button"
+      aria-expanded={expanded}
+    >
+      {t('locations.hints.unverified_may_be_inaccurate')}
+      {expanded ? <ChevronUp size="1em" /> : <ChevronDown size="1em" />}
+    </OldLabelInline>
+  )
+}
+
+export const UnverifiedHintActions = ({ locationData }) => {
+  const { t } = useTranslation()
+  const history = useAppHistory()
+  const { fullyOpenPaneDrawerIfMobile } = useLocationPane()
+
+  return (
+    <ExistenceActionsContainer>
+      <HintAction
+        onClick={() => {
+          // TODO: implement mark as verified
+          fullyOpenPaneDrawerIfMobile()
+          history.push(`/locations/${locationData.id}/review`, {
+            focus: 'review.comment',
+          })
+        }}
+      >
+        {t('locations.hints.unverified_everything_good')}
+      </HintAction>
+      <HintAction
+        onClick={() => {
+          // TODO: implement correct the position
+          fullyOpenPaneDrawerIfMobile()
+          history.push(`/locations/${locationData.id}/edit`, {
+            focus: 'position',
+          })
+        }}
+      >
+        {t('locations.hints.unverified_correct_position')}
+      </HintAction>
+      <HintAction
+        onClick={() => {
+          // TODO: implement correct the location
+          fullyOpenPaneDrawerIfMobile()
+          history.push(`/locations/${locationData.id}/edit`, {
+            focus: 'location',
+          })
+        }}
+      >
+        {t('locations.hints.unverified_correct_location')}
+      </HintAction>
+      <HintAction
+        onClick={() => {
+          // TODO: implement report does not exist
+          fullyOpenPaneDrawerIfMobile()
+          history.addParam('report', 'true', {
+            problem_code: 1,
+            focus: 'comment',
+          })
+        }}
+      >
+        {t('locations.hints.unverified_could_not_confirm')}
+      </HintAction>
+    </ExistenceActionsContainer>
+  )
+}
