@@ -169,3 +169,41 @@ export const getMarkerIcon = (google, isSaved) => ({
   anchor: new google.Point(8, 8),
   scaledSize: new google.Size(16, 16),
 })
+
+// The orange "here" pin drawn above the selected location's dot. Uses the same
+// boxicons Map glyph (in theme.orange) as the map's MapPin in Pins.js, anchored
+// at the tip so it floats above the dot.
+const getSelectedPinIcon = (google) => ({
+  url: '/selected_location_pin.svg',
+  scaledSize: new google.Size(48, 48),
+  anchor: new google.Point(24, 44),
+})
+
+// Creates a standard dot marker for a location and attaches it to
+// `mapOrPanorama`. Pass `optimized: true` only for large location sets on the
+// map (not the panorama).
+export const createLocationMarker = (
+  google,
+  mapOrPanorama,
+  location,
+  { optimized = false } = {},
+) => {
+  const isSaved = Boolean(location.in_list)
+  return new google.Marker({
+    position: { lat: location.lat, lng: location.lng },
+    map: mapOrPanorama,
+    optimized,
+    icon: getMarkerIcon(google, isSaved),
+    zIndex: isSaved ? Z_INDEX.SAVED : Z_INDEX.DEFAULT,
+  })
+}
+
+// Creates the orange "here" pin for the selected location and attaches it to
+// `mapOrPanorama`.
+export const createSelectedPinMarker = (google, mapOrPanorama, location) =>
+  new google.Marker({
+    position: { lat: location.lat, lng: location.lng },
+    map: mapOrPanorama,
+    icon: getSelectedPinIcon(google),
+    zIndex: Z_INDEX.SAVED + 1,
+  })

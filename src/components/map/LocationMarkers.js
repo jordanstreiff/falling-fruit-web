@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux'
 import { getDisplayLabel } from '../../utils/getDisplayLabel'
 import {
   createLabel,
+  createLocationMarker,
   formatLabelHtml,
   getMarkerIcon,
   Z_INDEX,
@@ -61,12 +62,8 @@ const LocationMarkers = ({
           .map((id) => getDisplayLabel(typesAccess, id))
           .filter(Boolean)
 
-        const marker = new google.Marker({
-          position: { lat: location.lat, lng: location.lng },
-          map: googleMap,
+        const marker = createLocationMarker(google, googleMap, location, {
           optimized: visibleLocations.length > 100,
-          icon: getMarkerIcon(google, isSaved),
-          zIndex: isSaved ? Z_INDEX.SAVED : Z_INDEX.DEFAULT,
         })
 
         google.event.addListener(marker, 'mouseover', () => {

@@ -9,19 +9,10 @@ import { getDisplayLabel } from '../../utils/getDisplayLabel'
 import { useAppHistory } from '../../utils/useAppHistory'
 import {
   createLabel,
+  createLocationMarker,
+  createSelectedPinMarker,
   formatLabelHtml,
-  getMarkerIcon,
-  Z_INDEX,
 } from './locationMarkerHelpers'
-
-// The orange "here" pin drawn above the selected location's dot. Uses the same
-// boxicons Map glyph (in theme.orange) as the map's MapPin in Pins.js, anchored
-// at the tip so it floats above the dot.
-const getSelectedPinIcon = (googleMaps) => ({
-  url: '/selected_location_pin.svg',
-  scaledSize: new googleMaps.Size(48, 48),
-  anchor: new googleMaps.Point(24, 44),
-})
 
 // Dedupe the nearby locations by id (the viewed location may also appear in
 // the map's location list).
@@ -61,25 +52,14 @@ class PanoramaWithMarkers {
     this.locations.forEach((location) => {
       const isSaved = Boolean(location.in_list)
       const isSelected = location.id === this.selectedLocationId
-      const position = { lat: location.lat, lng: location.lng }
 
       // Same dot as the map (blue by default, orange when saved).
-      const marker = new google.Marker({
-        position,
-        icon: getMarkerIcon(google, isSaved),
-        zIndex: isSaved ? Z_INDEX.SAVED : Z_INDEX.DEFAULT,
-      })
-      marker.setMap(this.panorama)
+      const marker = createLocationMarker(google, this.panorama, location)
       this.markers.push(marker)
 
       // The selected location also gets the orange "here" pin above its dot.
       if (isSelected) {
-        const pin = new google.Marker({
-          position,
-          icon: getSelectedPinIcon(google),
-          zIndex: Z_INDEX.SAVED + 1,
-        })
-        pin.setMap(this.panorama)
+        const pin = createSelectedPinMarker(google, this.panorama, location)
         this.markers.push(pin)
       }
 
