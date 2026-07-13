@@ -125,7 +125,7 @@ const LocationMarkers = ({
       } else if (!shouldShowLabel && marker._label) {
         marker.removeLabel()
       } else if (marker._label) {
-        marker.syncLabel(typesAccess, selectedTypes, isHovered, mapType)
+        marker._label.sync(typesAccess, selectedTypes, isHovered, mapType)
       }
     })
   }, [
