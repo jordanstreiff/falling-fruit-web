@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 
-import { createLocationMarker } from './locationMarkerHelpers'
+import { createLocationMarker } from './createMarker'
 
 const LocationMarkers = ({
   locations,
@@ -25,9 +25,7 @@ const LocationMarkers = ({
     const google = getGoogleMaps()
     const currentMarkers = markersRef.current
 
-    // While Street View is open, Google projects the map markers into the
-    // panorama. Hide them all there; PanoramaHandler draws the dots and
-    // fruit-name labels (and the selected "here" pin) for the panorama instead.
+    // If street view is open, disconnect the locations here, and manage them there
     const visibleLocations = streetViewOpen ? [] : locations
 
     const newLocationIds = new Set(visibleLocations.map((loc) => loc.id))
@@ -45,7 +43,6 @@ const LocationMarkers = ({
       }
     })
 
-    // Separate locations into those that need new markers created vs updated.
     const locationsNeedingNewMarkers = visibleLocations.filter(
       (loc) => !existingLocationIds.has(loc.id),
     )
@@ -53,7 +50,6 @@ const LocationMarkers = ({
       existingLocationIds.has(loc.id),
     )
 
-    // Update existing markers immediately — no projection needed.
     locationsNeedingUpdate.forEach((location) => {
       const marker = currentMarkers.get(location.id)
       const prevLocation = marker._location
@@ -70,8 +66,6 @@ const LocationMarkers = ({
       }
     })
 
-    // Create new markers only once the projection is ready, so that
-    // OverlayView.draw() can always project immediately without a guard.
     const createNewMarkers = () => {
       locationsNeedingNewMarkers.forEach((location) => {
         const marker = createLocationMarker(google, googleMap, location, {
@@ -116,8 +110,6 @@ const LocationMarkers = ({
           createNewMarkers()
         },
       )
-      // Return a cleanup that removes the listener if the effect re-runs before
-      // the projection fires.
       return () => {
         google.event.removeListener(listener)
         overlay.setMap(null)

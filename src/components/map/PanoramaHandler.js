@@ -6,24 +6,7 @@ import { toast } from 'react-toastify'
 import { MapType } from '../../constants/settings'
 import { addLocationWithoutPanorama } from '../../redux/miscSlice'
 import { useAppHistory } from '../../utils/useAppHistory'
-import {
-  createLocationMarker,
-  createSelectedPinMarker,
-} from './locationMarkerHelpers'
-
-// Dedupe the nearby locations by id (the viewed location may also appear in
-// the map's location list).
-const dedupeLocations = (mapLocations, centerLocation) => {
-  const byId = new Map()
-  const add = (loc) => {
-    if (loc && loc.id != null && loc.lat != null && loc.lng != null) {
-      byId.set(loc.id, loc)
-    }
-  }
-  ;(mapLocations || []).forEach(add)
-  add(centerLocation)
-  return [...byId.values()]
-}
+import { createLocationMarker, createSelectedPinMarker } from './createMarker'
 
 class PanoramaWithMarkers {
   constructor(googleMap, googleMaps, options) {
@@ -91,8 +74,6 @@ class PanoramaWithMarkers {
       this.panorama.setPov({ heading, pitch: 0 })
       this.panorama.setVisible(true)
 
-      // Wait for the projection to be ready before creating overlays, so that
-      // OverlayView.draw() can always project immediately without a guard.
       await new Promise((resolve) => {
         this.projectionListener = this.googleMaps.event.addListenerOnce(
           this.panorama,
@@ -132,11 +113,9 @@ class PanoramaWithMarkers {
 
 const PanoramaHandler = () => {
   const { t } = useTranslation()
-  const {
-    googleMap,
-    getGoogleMaps,
-    locations: mapLocations,
-  } = useSelector((state) => state.map)
+  const { googleMap, getGoogleMaps, locations } = useSelector(
+    (state) => state.map,
+  )
   const googleMaps = getGoogleMaps ? getGoogleMaps() : null
   const { location, streetViewOpen: showStreetView } = useSelector(
     (state) => state.location,
@@ -151,7 +130,7 @@ const PanoramaHandler = () => {
     if (showStreetView && googleMap && googleMaps && location) {
       const instance = new PanoramaWithMarkers(googleMap, googleMaps, {
         centerLocation: location,
-        locations: dedupeLocations(mapLocations, location),
+        locations,
         selectedLocationId: location.id,
         typesAccess,
         selectedTypes,
@@ -201,7 +180,7 @@ const PanoramaHandler = () => {
     googleMaps,
     location,
     typesAccess,
-    mapLocations,
+    locations,
     selectedTypes,
   ])
 
