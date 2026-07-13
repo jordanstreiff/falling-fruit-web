@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 
+import { MapType } from '../../constants/settings'
 import { createLocationMarker } from './createMarker'
 
 const LocationMarkers = ({
@@ -15,6 +16,7 @@ const LocationMarkers = ({
   const typesAccess = useSelector((state) => state.type.typesAccess)
   const { types: selectedTypes } = useSelector((state) => state.filter)
   const { mapType } = useSelector((state) => state.settings)
+  const invertColors = mapType === MapType.Hybrid
   const streetViewOpen = useSelector((state) => state.location.streetViewOpen)
 
   useEffect(() => {
@@ -121,11 +123,11 @@ const LocationMarkers = ({
       const shouldShowLabel = showLabels || isHovered
 
       if (shouldShowLabel && !marker._label) {
-        marker.setLabel(typesAccess, selectedTypes, isHovered, mapType)
+        marker.setLabel(typesAccess, selectedTypes, isHovered, invertColors)
       } else if (!shouldShowLabel && marker._label) {
         marker.removeLabel()
       } else if (marker._label) {
-        marker._label.sync(typesAccess, selectedTypes, isHovered, mapType)
+        marker._label.sync(typesAccess, selectedTypes, isHovered, invertColors)
       }
     })
   }, [
@@ -137,7 +139,7 @@ const LocationMarkers = ({
     selectedTypes,
     showLabels,
     hoveredLocationId,
-    mapType,
+    invertColors,
     streetViewOpen,
   ])
 

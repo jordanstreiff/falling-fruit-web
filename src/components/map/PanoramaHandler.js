@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { useDispatch, useSelector } from 'react-redux'
 import { toast } from 'react-toastify'
 
-import { MapType } from '../../constants/settings'
 import { addLocationWithoutPanorama } from '../../redux/miscSlice'
 import { useAppHistory } from '../../utils/useAppHistory'
 import { createLocationMarker, createSelectedPinMarker } from './createMarker'
@@ -33,7 +32,7 @@ class PanoramaWithMarkers {
         this.typesAccess,
         this.selectedTypes,
         false,
-        MapType.Hybrid,
+        true, // Street view always uses inverted (light-on-dark) label colors
       )
       this.markers.push(marker)
 

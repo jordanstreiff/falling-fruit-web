@@ -1,4 +1,3 @@
-import { MapType } from '../../constants/settings'
 import { theme } from '../ui/GlobalStyle'
 
 const Z_INDEX = {
@@ -31,28 +30,25 @@ const createTextShadow = (color, size = 1, times = 1) => {
   return shadows.join(', ')
 }
 
-const getLabelStyleConfig = (mapType) => {
-  const configs = {
-    [MapType.Hybrid]: {
+const getLabelStyleConfig = (invertColors) => {
+  if (invertColors) {
+    return {
       fontWeight: 500,
       color: theme.background,
       textShadow: createTextShadow(theme.headerText, 2, 5),
       backgroundColor: 'unset',
-    },
-  }
-
-  return (
-    configs[mapType] || {
-      fontWeight: 500,
-      color: theme.secondaryText,
-      textShadow: createTextShadow(theme.background, 2, 10),
-      backgroundColor: 'unset',
     }
-  )
+  }
+  return {
+    fontWeight: 500,
+    color: theme.secondaryText,
+    textShadow: createTextShadow(theme.background, 2, 10),
+    backgroundColor: 'unset',
+  }
 }
 
-const setLabelTextStyle = (div, mapType) => {
-  const config = getLabelStyleConfig(mapType)
+const setLabelTextStyle = (div, invertColors) => {
+  const config = getLabelStyleConfig(invertColors)
   Object.keys(config).forEach((key) => {
     div.style[key] = config[key]
   })
@@ -78,7 +74,7 @@ const createLabel = (
   typesAccess,
   selectedTypes,
   isHovered,
-  mapType,
+  invertColors,
   isSaved,
 ) => {
   const label = new google.OverlayView()
@@ -89,7 +85,7 @@ const createLabel = (
   label.overlayLayerPane = null
   label.overlayMouseTargetPane = null
   label.isHovered = isHovered
-  label.mapType = mapType
+  label.invertColors = invertColors
   label.isSaved = isSaved
 
   label._buildLabelData = function () {
@@ -100,7 +96,7 @@ const createLabel = (
 
   label.onAdd = function () {
     const div = createBaseLabelDiv(this.isSaved)
-    setLabelTextStyle(div, this.mapType)
+    setLabelTextStyle(div, this.invertColors)
     div.innerHTML = formatLabelHtml(this._buildLabelData(), this.selectedTypes)
 
     this.div = div
@@ -134,18 +130,18 @@ const createLabel = (
     newTypesAccess,
     newSelectedTypes,
     newIsHovered,
-    newMapType,
+    newInvertColors,
   ) {
     this.typesAccess = newTypesAccess
     this.selectedTypes = newSelectedTypes
     this.isHovered = newIsHovered
-    this.mapType = newMapType
+    this.invertColors = newInvertColors
 
     if (!this.div) {
       return
     }
 
-    setLabelTextStyle(this.div, this.mapType)
+    setLabelTextStyle(this.div, this.invertColors)
 
     this.div.innerHTML = formatLabelHtml(
       this._buildLabelData(),
@@ -196,7 +192,12 @@ export const createLocationMarker = (
   marker._location = location
   marker._isSaved = isSaved
 
-  marker.setLabel = function (typesAccess, selectedTypes, isHovered, mapType) {
+  marker.setLabel = function (
+    typesAccess,
+    selectedTypes,
+    isHovered,
+    invertColors,
+  ) {
     this._label = createLabel(
       this._google,
       this._mapOrPanorama,
@@ -204,7 +205,7 @@ export const createLocationMarker = (
       typesAccess,
       selectedTypes,
       isHovered,
-      mapType,
+      invertColors,
       this._isSaved,
     )
   }
