@@ -19,8 +19,6 @@ const LocationMarkers = ({
   const invertColors = mapType === MapType.Hybrid
   const streetViewOpen = useSelector((state) => state.location.streetViewOpen)
 
-  // Handles creating, removing, and repositioning markers.
-  // Does NOT depend on hoveredLocationId.
   useEffect(() => {
     if (!googleMap || !getGoogleMaps) {
       return
@@ -119,12 +117,6 @@ const LocationMarkers = ({
         overlay.setMap(null)
       }
     }
-  }, [locations, googleMap, getGoogleMaps, onLocationClick, streetViewOpen])
-
-  // Handles label visibility only. Runs cheaply when hover or label-related
-  // state changes, without touching marker creation/removal.
-  useEffect(() => {
-    const currentMarkers = markersRef.current
 
     currentMarkers.forEach((marker, locationId) => {
       const isHovered = hoveredLocationId === locationId
@@ -138,7 +130,18 @@ const LocationMarkers = ({
         marker._label.sync(typesAccess, selectedTypes, isHovered, invertColors)
       }
     })
-  }, [hoveredLocationId, showLabels, typesAccess, selectedTypes, invertColors])
+  }, [
+    locations,
+    googleMap,
+    getGoogleMaps,
+    onLocationClick,
+    typesAccess,
+    selectedTypes,
+    showLabels,
+    hoveredLocationId,
+    invertColors,
+    streetViewOpen,
+  ])
 
   useEffect(
     () => () => {
