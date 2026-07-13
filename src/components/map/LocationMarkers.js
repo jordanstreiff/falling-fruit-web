@@ -2,12 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 
 import { getDisplayLabel } from '../../utils/getDisplayLabel'
-import {
-  createLabel,
-  formatLabelHtml,
-  getMarkerIcon,
-  Z_INDEX,
-} from './locationMarkerHelpers'
+import { getMarkerIcon } from './markerIcon'
+import { createLabel, formatLabelHtml } from './markerLabel'
+import { Z_INDEX } from './markerZIndex'
 
 const LocationMarkers = ({
   locations,

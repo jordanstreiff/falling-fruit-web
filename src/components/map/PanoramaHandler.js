@@ -7,21 +7,9 @@ import { MapType } from '../../constants/settings'
 import { addLocationWithoutPanorama } from '../../redux/miscSlice'
 import { getDisplayLabel } from '../../utils/getDisplayLabel'
 import { useAppHistory } from '../../utils/useAppHistory'
-import {
-  createLabel,
-  formatLabelHtml,
-  getMarkerIcon,
-  Z_INDEX,
-} from './locationMarkerHelpers'
-
-// The orange "here" pin drawn above the selected location's dot. Uses the same
-// boxicons Map glyph (in theme.orange) as the map's MapPin in Pins.js, anchored
-// at the tip so it floats above the dot.
-const getSelectedPinIcon = (googleMaps) => ({
-  url: '/selected_location_pin.svg',
-  scaledSize: new googleMaps.Size(48, 48),
-  anchor: new googleMaps.Point(24, 44),
-})
+import { getMarkerIcon, getSelectedPinIcon } from './markerIcon'
+import { createLabel, formatLabelHtml } from './markerLabel'
+import { Z_INDEX } from './markerZIndex'
 
 // Dedupe the nearby locations by id (the viewed location may also appear in
 // the map's location list).
