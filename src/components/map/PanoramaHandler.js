@@ -11,7 +11,6 @@ import {
   createLabel,
   createLocationMarker,
   createSelectedPinMarker,
-  formatLabelHtml,
 } from './locationMarkerHelpers'
 
 // Dedupe the nearby locations by id (the viewed location may also appear in
@@ -67,7 +66,6 @@ class PanoramaWithMarkers {
         .map((id) => getDisplayLabel(this.typesAccess, id))
         .filter(Boolean)
       if (labelData.length > 0) {
-        const labelHtml = formatLabelHtml(labelData, this.selectedTypes)
         // Always use the satellite/hybrid label style (white text, dark
         // outline) since the panorama is imagery — more readable than the
         // road-map style regardless of the map's current type.
@@ -75,7 +73,8 @@ class PanoramaWithMarkers {
           google,
           this.panorama,
           location,
-          labelHtml,
+          labelData,
+          this.selectedTypes,
           false,
           MapType.Hybrid,
           isSaved,

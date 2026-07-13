@@ -5,7 +5,6 @@ import { getDisplayLabel } from '../../utils/getDisplayLabel'
 import {
   createLabel,
   createLocationMarker,
-  formatLabelHtml,
   updateMarkerSavedState,
 } from './locationMarkerHelpers'
 
@@ -125,12 +124,12 @@ const LocationMarkers = ({
         !markerData.label &&
         markerData.labelData.length > 0
       ) {
-        const labelHtml = formatLabelHtml(markerData.labelData, selectedTypes)
         markerData.label = createLabel(
           google,
           googleMap,
           markerData.location,
-          labelHtml,
+          markerData.labelData,
+          selectedTypes,
           isHovered,
           mapType,
           markerData.isSaved,
@@ -151,12 +150,8 @@ const LocationMarkers = ({
           markerData.label.updateStyle(mapType)
         }
 
-        const newLabelHtml = formatLabelHtml(
-          markerData.labelData,
-          selectedTypes,
-        )
-        if (markerData.label.updateHtml) {
-          markerData.label.updateHtml(newLabelHtml)
+        if (markerData.label.updateLabelData) {
+          markerData.label.updateLabelData(markerData.labelData, selectedTypes)
         }
 
         const spans =

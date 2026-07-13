@@ -15,7 +15,7 @@ const escapeHtml = (text) => {
   return div.innerHTML
 }
 
-export const formatLabelHtml = (labelData, selectedTypes) =>
+const formatLabelHtml = (labelData, selectedTypes) =>
   labelData
     .map((item) => {
       const escapedText = escapeHtml(item.text)
@@ -80,14 +80,16 @@ export const createLabel = (
   google,
   mapOrPanorama,
   location,
-  labelHtml,
+  labelData,
+  selectedTypes,
   isHovered,
   mapType,
   isSaved,
 ) => {
   const label = new google.OverlayView()
   label.position = new google.LatLng(location.lat, location.lng)
-  label.labelHtml = labelHtml
+  label.labelData = labelData
+  label.selectedTypes = selectedTypes
   label.locationId = location.id
   label.overlayLayerPane = null
   label.overlayMouseTargetPane = null
@@ -98,7 +100,7 @@ export const createLabel = (
   label.onAdd = function () {
     const div = createBaseLabelDiv(this.isSaved)
     setLabelTextStyle(div, this.mapType)
-    div.innerHTML = this.labelHtml
+    div.innerHTML = formatLabelHtml(this.labelData, this.selectedTypes)
 
     this.div = div
     const panes = this.getPanes()
@@ -152,11 +154,13 @@ export const createLabel = (
     this.draw()
   }
 
-  label.updateHtml = function (newHtml) {
-    if (!this.div || this.labelHtml === newHtml) {
+  label.updateLabelData = function (newLabelData, newSelectedTypes) {
+    this.labelData = newLabelData
+    this.selectedTypes = newSelectedTypes
+    if (!this.div) {
       return
     }
-    this.labelHtml = newHtml
+    const newHtml = formatLabelHtml(newLabelData, newSelectedTypes)
     this.div.innerHTML = newHtml
   }
 
