@@ -6,8 +6,7 @@ import {
   createLabel,
   createLocationMarker,
   formatLabelHtml,
-  getMarkerIcon,
-  Z_INDEX,
+  updateMarkerSavedState,
 } from './locationMarkerHelpers'
 
 const LocationMarkers = ({
@@ -107,16 +106,7 @@ const LocationMarkers = ({
 
         // Update marker icon and zIndex if saved state changed
         if (markerData.isSaved !== isSaved) {
-          markerData.marker.setIcon(getMarkerIcon(google, isSaved))
-          markerData.marker.setZIndex(isSaved ? Z_INDEX.SAVED : Z_INDEX.DEFAULT)
-          markerData.isSaved = isSaved
-          // Update label z-index if it exists
-          if (markerData.label && markerData.label.div) {
-            markerData.label.div.style.zIndex = isSaved
-              ? Z_INDEX.SAVED
-              : Z_INDEX.DEFAULT
-            markerData.label.isSaved = isSaved
-          }
+          updateMarkerSavedState(google, markerData, isSaved)
         }
 
         const newLabelData = (location.type_ids || [])

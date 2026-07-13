@@ -170,6 +170,21 @@ export const getMarkerIcon = (google, isSaved) => ({
   scaledSize: new google.Size(16, 16),
 })
 
+// Updates a markerData entry's marker icon, marker z-index, label z-index, and
+// isSaved flag to reflect a change in saved state. Keeps all Z_INDEX and icon
+// knowledge inside this module.
+export const updateMarkerSavedState = (google, markerData, isSaved) => {
+  markerData.marker.setIcon(getMarkerIcon(google, isSaved))
+  markerData.marker.setZIndex(isSaved ? Z_INDEX.SAVED : Z_INDEX.DEFAULT)
+  markerData.isSaved = isSaved
+  if (markerData.label && markerData.label.div) {
+    markerData.label.div.style.zIndex = isSaved
+      ? Z_INDEX.SAVED
+      : Z_INDEX.DEFAULT
+    markerData.label.isSaved = isSaved
+  }
+}
+
 // The orange "here" pin drawn above the selected location's dot. Uses the same
 // boxicons Map glyph (in theme.orange) as the map's MapPin in Pins.js, anchored
 // at the tip so it floats above the dot.
