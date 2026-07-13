@@ -5,10 +5,9 @@ import { toast } from 'react-toastify'
 
 import { MapType } from '../../constants/settings'
 import { addLocationWithoutPanorama } from '../../redux/miscSlice'
-import { getDisplayLabel } from '../../utils/getDisplayLabel'
 import { useAppHistory } from '../../utils/useAppHistory'
 import {
-  createLabel,
+  createLocationLabel,
   createLocationMarker,
   createSelectedPinMarker,
 } from './locationMarkerHelpers'
@@ -50,7 +49,6 @@ class PanoramaWithMarkers {
   createOverlays() {
     const google = this.googleMaps
     this.locations.forEach((location) => {
-      const isSaved = Boolean(location.in_list)
       const isSelected = location.id === this.selectedLocationId
 
       const marker = createLocationMarker(google, this.panorama, location)
@@ -61,21 +59,16 @@ class PanoramaWithMarkers {
         this.markers.push(pin)
       }
 
-      const labelData = (location.type_ids || [])
-        .map((id) => getDisplayLabel(this.typesAccess, id))
-        .filter(Boolean)
-      if (labelData.length > 0) {
-        const panoramaMapType = MapType.Hybrid
-        const label = createLabel(
-          google,
-          this.panorama,
-          location,
-          labelData,
-          this.selectedTypes,
-          false,
-          panoramaMapType,
-          isSaved,
-        )
+      const label = createLocationLabel(
+        google,
+        this.panorama,
+        location,
+        this.typesAccess,
+        this.selectedTypes,
+        false,
+        MapType.Hybrid,
+      )
+      if (label) {
         this.labels.push(label)
       }
     })

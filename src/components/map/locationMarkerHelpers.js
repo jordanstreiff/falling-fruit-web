@@ -1,4 +1,5 @@
 import { MapType } from '../../constants/settings'
+import { getDisplayLabel } from '../../utils/getDisplayLabel'
 import { theme } from '../ui/GlobalStyle'
 
 // Shared marker + label rendering used by both the map (LocationMarkers) and
@@ -79,7 +80,7 @@ const createBaseLabelDiv = (isSaved) => {
 // Callers must ensure the projection is ready before calling this (e.g. by
 // waiting for the `projection_changed` event) so that `draw` can always project
 // immediately without a defensive guard.
-export const createLabel = (
+const createLabel = (
   google,
   mapOrPanorama,
   location,
@@ -169,6 +170,39 @@ export const createLabel = (
 
   label.setMap(mapOrPanorama)
   return label
+}
+
+// Higher-level label factory. Builds labelData from the location's type_ids
+// using typesAccess, then delegates to createLabel. Returns null if the
+// location has no displayable label data.
+export const createLocationLabel = (
+  google,
+  mapOrPanorama,
+  location,
+  typesAccess,
+  selectedTypes,
+  isHovered,
+  mapType,
+) => {
+  const isSaved = Boolean(location.in_list)
+  const labelData = (location.type_ids || [])
+    .map((id) => getDisplayLabel(typesAccess, id))
+    .filter(Boolean)
+
+  if (labelData.length === 0) {
+    return null
+  }
+
+  return createLabel(
+    google,
+    mapOrPanorama,
+    location,
+    labelData,
+    selectedTypes,
+    isHovered,
+    mapType,
+    isSaved,
+  )
 }
 
 export const getMarkerIcon = (google, isSaved) => ({

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 
-import { getDisplayLabel } from '../../utils/getDisplayLabel'
-import { createLabel, createLocationMarker } from './locationMarkerHelpers'
+import {
+  createLocationLabel,
+  createLocationMarker,
+} from './locationMarkerHelpers'
 
 const LocationMarkers = ({
   locations,
@@ -78,22 +80,12 @@ const LocationMarkers = ({
       if (markerData.isSaved !== isSaved) {
         markerData.marker.updateSavedState(isSaved, markerData)
       }
-
-      const newLabelData = (location.type_ids || [])
-        .map((id) => getDisplayLabel(typesAccess, id))
-        .filter(Boolean)
-      markerData.labelData = newLabelData
     })
 
     // Create new markers only once the projection is ready, so that
     // OverlayView.draw() can always project immediately without a guard.
     const createNewMarkers = () => {
       locationsNeedingNewMarkers.forEach((location) => {
-        const isSaved = Boolean(location.in_list)
-        const labelData = (location.type_ids || [])
-          .map((id) => getDisplayLabel(typesAccess, id))
-          .filter(Boolean)
-
         const marker = createLocationMarker(google, googleMap, location, {
           optimized: visibleLocations.length > 100,
         })
@@ -116,9 +108,8 @@ const LocationMarkers = ({
         currentMarkers.set(location.id, {
           marker,
           label: null,
-          labelData,
           location,
-          isSaved,
+          isSaved: Boolean(location.in_list),
         })
       })
     }
@@ -154,20 +145,15 @@ const LocationMarkers = ({
       const isHovered = hoveredLocationId === locationId
       const shouldShowLabel = showLabels || isHovered
 
-      if (
-        shouldShowLabel &&
-        !markerData.label &&
-        markerData.labelData.length > 0
-      ) {
-        markerData.label = createLabel(
+      if (shouldShowLabel && !markerData.label) {
+        markerData.label = createLocationLabel(
           google,
           googleMap,
           markerData.location,
-          markerData.labelData,
+          typesAccess,
           selectedTypes,
           isHovered,
           mapType,
-          markerData.isSaved,
         )
       }
 
@@ -186,7 +172,13 @@ const LocationMarkers = ({
         }
 
         if (markerData.label.updateLabelData) {
-          markerData.label.updateLabelData(markerData.labelData, selectedTypes)
+          const newLabelData = (markerData.location.type_ids || [])
+            .map((id) => {
+              const { getDisplayLabel } = require('../../utils/getDisplayLabel')
+              return getDisplayLabel(typesAccess, id)
+            })
+            .filter(Boolean)
+          markerData.label.updateLabelData(newLabelData, selectedTypes)
         }
 
         const spans =
