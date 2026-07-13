@@ -61,7 +61,6 @@ const createLabel = (
   location,
   typesAccess,
   selectedTypes,
-  isHovered,
   invertColors,
   isSaved,
 ) => {
@@ -72,7 +71,7 @@ const createLabel = (
   label.locationId = location.id
   label.overlayLayerPane = null
   label.overlayMouseTargetPane = null
-  label.isHovered = isHovered
+  label.isHovered = false
   label.invertColors = invertColors
   label.isSaved = isSaved
 
@@ -189,19 +188,13 @@ export const createLocationMarker = (
 
   marker._hoverListeners = []
 
-  marker.setLabel = function (
-    typesAccess,
-    selectedTypes,
-    isHovered,
-    invertColors,
-  ) {
+  marker.setLabel = function (typesAccess, selectedTypes, invertColors) {
     this._label = createLabel(
       this._google,
       this._mapOrPanorama,
       this._location,
       typesAccess,
       selectedTypes,
-      isHovered,
       invertColors,
       this._isSaved,
     )
@@ -230,7 +223,7 @@ export const createLocationMarker = (
     const shouldShow = showLabels || this._isHovered
 
     if (shouldShow && !this._label) {
-      this.setLabel(typesAccess, selectedTypes, this._isHovered, invertColors)
+      this.setLabel(typesAccess, selectedTypes, invertColors)
     } else if (!shouldShow && this._label) {
       this.removeLabel()
     } else if (this._label) {
@@ -251,7 +244,6 @@ export const createLocationMarker = (
           this.setLabel(
             this._typesAccess,
             this._selectedTypes,
-            true,
             this._invertColors,
           )
         } else {
