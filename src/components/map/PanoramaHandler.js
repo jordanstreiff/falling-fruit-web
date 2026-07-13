@@ -26,10 +26,6 @@ const dedupeLocations = (mapLocations, centerLocation) => {
   return [...byId.values()]
 }
 
-// Draws the same dot markers and labels as the map (LocationMarkers) onto the
-// Street View panorama, so both views look identical. The selected (viewed)
-// location additionally gets the orange "here" pin above its dot, mirroring
-// the map's SelectedLocation pin.
 class PanoramaWithMarkers {
   constructor(googleMap, googleMaps, options) {
     this.googleMap = googleMap

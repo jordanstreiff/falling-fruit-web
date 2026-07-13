@@ -2,10 +2,7 @@ import { MapType } from '../../constants/settings'
 import { getDisplayLabel } from '../../utils/getDisplayLabel'
 import { theme } from '../ui/GlobalStyle'
 
-// Shared marker + label rendering used by both the map (LocationMarkers) and
-// the Street View panorama (PanoramaHandler), so both look identical.
-
-export const Z_INDEX = {
+const Z_INDEX = {
   SAVED: 2,
   DEFAULT: 1,
 }
@@ -205,7 +202,7 @@ export const createLocationLabel = (
   )
 }
 
-export const getMarkerIcon = (google, isSaved) => ({
+const getMarkerIcon = (google, isSaved) => ({
   url: isSaved ? '/saved_location_dot.svg' : '/location_blue_dot.svg',
   anchor: new google.Point(8, 8),
   scaledSize: new google.Size(16, 16),
@@ -220,11 +217,6 @@ const getSelectedPinIcon = (google) => ({
   anchor: new google.Point(24, 44),
 })
 
-// Creates a standard dot marker for a location and attaches it to
-// `mapOrPanorama`. Pass `optimized: true` only for large location sets on the
-// map (not the panorama).
-// The returned marker has an `updateSavedState(isSaved, markerData)` method
-// that updates the icon, z-index, and the associated label's saved state.
 export const createLocationMarker = (
   google,
   mapOrPanorama,
@@ -240,8 +232,6 @@ export const createLocationMarker = (
     zIndex: isSaved ? Z_INDEX.SAVED : Z_INDEX.DEFAULT,
   })
 
-  // Updates the marker icon, z-index, and the associated label's saved state.
-  // `markerData` is the entry stored in LocationMarkers' markersRef map.
   marker.updateSavedState = function (newIsSaved, markerData) {
     this.setIcon(getMarkerIcon(google, newIsSaved))
     this.setZIndex(newIsSaved ? Z_INDEX.SAVED : Z_INDEX.DEFAULT)
@@ -257,8 +247,6 @@ export const createLocationMarker = (
   return marker
 }
 
-// Creates the orange "here" pin for the selected location and attaches it to
-// `mapOrPanorama`.
 export const createSelectedPinMarker = (google, mapOrPanorama, location) =>
   new google.Marker({
     position: { lat: location.lat, lng: location.lng },
