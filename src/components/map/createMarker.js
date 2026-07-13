@@ -191,6 +191,15 @@ export const createLocationMarker = (
   marker._mapOrPanorama = mapOrPanorama
   marker._location = location
   marker._isSaved = isSaved
+  marker._isHovered = false
+
+  // These are kept up to date by syncLabel() calls from LocationMarkers
+  marker._typesAccess = null
+  marker._selectedTypes = null
+  marker._showLabels = false
+  marker._invertColors = false
+
+  marker._hoverListeners = []
 
   marker.setLabel = function (
     typesAccess,
@@ -211,8 +220,85 @@ export const createLocationMarker = (
   }
 
   marker.removeLabel = function () {
-    this._label.setMap(null)
-    this._label = null
+    if (this._label) {
+      this._label.setMap(null)
+      this._label = null
+    }
+  }
+
+  // Called by LocationMarkers whenever display settings change.
+  // Adds/removes/updates the label according to showLabels and hover state.
+  marker.syncLabel = function (
+    typesAccess,
+    selectedTypes,
+    showLabels,
+    invertColors,
+  ) {
+    this._typesAccess = typesAccess
+    this._selectedTypes = selectedTypes
+    this._showLabels = showLabels
+    this._invertColors = invertColors
+
+    const shouldShow = showLabels || this._isHovered
+
+    if (shouldShow && !this._label) {
+      this.setLabel(typesAccess, selectedTypes, this._isHovered, invertColors)
+    } else if (!shouldShow && this._label) {
+      this.removeLabel()
+    } else if (this._label) {
+      this._label.sync(
+        typesAccess,
+        selectedTypes,
+        this._isHovered,
+        invertColors,
+      )
+    }
+  }
+
+  marker.attachHoverListeners = function () {
+    const overListener = google.event.addListener(this, 'mouseover', () => {
+      this._isHovered = true
+      if (this._typesAccess && this._selectedTypes) {
+        if (!this._label) {
+          this.setLabel(
+            this._typesAccess,
+            this._selectedTypes,
+            true,
+            this._invertColors,
+          )
+        } else {
+          this._label.sync(
+            this._typesAccess,
+            this._selectedTypes,
+            true,
+            this._invertColors,
+          )
+        }
+      }
+    })
+
+    const outListener = google.event.addListener(this, 'mouseout', () => {
+      this._isHovered = false
+      if (this._label) {
+        if (this._showLabels) {
+          this._label.sync(
+            this._typesAccess,
+            this._selectedTypes,
+            false,
+            this._invertColors,
+          )
+        } else {
+          this.removeLabel()
+        }
+      }
+    })
+
+    this._hoverListeners = [overListener, outListener]
+  }
+
+  marker.detachHoverListeners = function () {
+    this._hoverListeners.forEach(google.event.removeListener)
+    this._hoverListeners = []
   }
 
   marker.updateSavedState = function (newIsSaved) {
@@ -234,6 +320,8 @@ export const createLocationMarker = (
       this._label.updatePosition(this._google, lat, lng)
     }
   }
+
+  marker.attachHoverListeners()
 
   return marker
 }

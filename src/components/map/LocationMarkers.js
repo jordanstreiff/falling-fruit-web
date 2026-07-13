@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useSelector } from 'react-redux'
 
 import { MapType } from '../../constants/settings'
@@ -12,7 +12,6 @@ const LocationMarkers = ({
   showLabels,
 }) => {
   const markersRef = useRef(new Map())
-  const [hoveredLocationId, setHoveredLocationId] = useState(null)
   const typesAccess = useSelector((state) => state.type.typesAccess)
   const { types: selectedTypes } = useSelector((state) => state.filter)
   const { mapType } = useSelector((state) => state.settings)
@@ -37,6 +36,7 @@ const LocationMarkers = ({
       if (!newLocationIds.has(locationId)) {
         const marker = currentMarkers.get(locationId)
         if (marker) {
+          marker.detachHoverListeners()
           marker.removeLabel()
           marker.setMap(null)
           google.event.clearInstanceListeners(marker)
@@ -72,14 +72,6 @@ const LocationMarkers = ({
       locationsNeedingNewMarkers.forEach((location) => {
         const marker = createLocationMarker(google, googleMap, location, {
           optimized: visibleLocations.length > 100,
-        })
-
-        google.event.addListener(marker, 'mouseover', () => {
-          setHoveredLocationId(location.id)
-        })
-
-        google.event.addListener(marker, 'mouseout', () => {
-          setHoveredLocationId(null)
         })
 
         if (onLocationClick) {
@@ -118,17 +110,8 @@ const LocationMarkers = ({
       }
     }
 
-    currentMarkers.forEach((marker, locationId) => {
-      const isHovered = hoveredLocationId === locationId
-      const shouldShowLabel = showLabels || isHovered
-
-      if (shouldShowLabel && !marker._label) {
-        marker.setLabel(typesAccess, selectedTypes, isHovered, invertColors)
-      } else if (!shouldShowLabel && marker._label) {
-        marker.removeLabel()
-      } else if (marker._label) {
-        marker._label.sync(typesAccess, selectedTypes, isHovered, invertColors)
-      }
+    currentMarkers.forEach((marker) => {
+      marker.syncLabel(typesAccess, selectedTypes, showLabels, invertColors)
     })
   }, [
     locations,
@@ -138,7 +121,6 @@ const LocationMarkers = ({
     typesAccess,
     selectedTypes,
     showLabels,
-    hoveredLocationId,
     invertColors,
     streetViewOpen,
   ])
@@ -151,6 +133,7 @@ const LocationMarkers = ({
       }
 
       markersRef.current.forEach((marker) => {
+        marker.detachHoverListeners()
         marker.removeLabel()
         marker.setMap(null)
         google.event.clearInstanceListeners(marker)
