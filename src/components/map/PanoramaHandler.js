@@ -28,12 +28,7 @@ class PanoramaWithMarkers {
       const isSelected = location.id === this.selectedLocationId
 
       const marker = createLocationMarker(google, this.panorama, location)
-      marker.setLabel(
-        this.typesAccess,
-        this.selectedTypes,
-        false,
-        true, // Street view always uses inverted (light-on-dark) label colors
-      )
+      marker.setLabel(this.typesAccess, this.selectedTypes, false, true)
       this.markers.push(marker)
 
       if (isSelected) {
