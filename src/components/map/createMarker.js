@@ -77,11 +77,15 @@ const createBaseLabelDiv = (isSaved) => {
 // Callers must ensure the projection is ready before calling this (e.g. by
 // waiting for the `projection_changed` event) so that `draw` can always project
 // immediately without a defensive guard.
+//
+// The label owns all display state: typesAccess, selectedTypes, mapType,
+// isHovered, and isSaved. Call label.sync(...) to update any of these in one
+// shot; the label re-derives labelData internally and updates the DOM.
 const createLabel = (
   google,
   mapOrPanorama,
   location,
-  labelData,
+  typesAccess,
   selectedTypes,
   isHovered,
   mapType,
@@ -89,7 +93,7 @@ const createLabel = (
 ) => {
   const label = new google.OverlayView()
   label.position = new google.LatLng(location.lat, location.lng)
-  label.labelData = labelData
+  label.typesAccess = typesAccess
   label.selectedTypes = selectedTypes
   label.locationId = location.id
   label.overlayLayerPane = null
@@ -98,10 +102,17 @@ const createLabel = (
   label.mapType = mapType
   label.isSaved = isSaved
 
+  // Derive labelData from typesAccess and the location's type_ids.
+  label._buildLabelData = function () {
+    return (location.type_ids || [])
+      .map((id) => getDisplayLabel(this.typesAccess, id))
+      .filter(Boolean)
+  }
+
   label.onAdd = function () {
     const div = createBaseLabelDiv(this.isSaved)
     setLabelTextStyle(div, this.mapType)
-    div.innerHTML = formatLabelHtml(this.labelData, this.selectedTypes)
+    div.innerHTML = formatLabelHtml(this._buildLabelData(), this.selectedTypes)
 
     this.div = div
     const panes = this.getPanes()
@@ -130,11 +141,31 @@ const createLabel = (
     }
   }
 
-  label.moveToPane = function (isHovered) {
-    if (!this.div || !this.overlayLayerPane || !this.overlayMouseTargetPane) {
+  // Update all display state in one call. Re-derives labelData internally,
+  // updates styles, pane placement, and HTML content as needed.
+  label.sync = function (
+    newTypesAccess,
+    newSelectedTypes,
+    newIsHovered,
+    newMapType,
+  ) {
+    this.typesAccess = newTypesAccess
+    this.selectedTypes = newSelectedTypes
+    this.isHovered = newIsHovered
+    this.mapType = newMapType
+
+    if (!this.div) {
       return
     }
-    const targetPane = isHovered
+
+    setLabelTextStyle(this.div, this.mapType)
+
+    this.div.innerHTML = formatLabelHtml(
+      this._buildLabelData(),
+      this.selectedTypes,
+    )
+
+    const targetPane = this.isHovered
       ? this.overlayMouseTargetPane
       : this.overlayLayerPane
     if (this.div.parentNode !== targetPane) {
@@ -142,26 +173,9 @@ const createLabel = (
     }
   }
 
-  label.updateStyle = function (mapType) {
-    if (!this.div) {
-      return
-    }
-    this.mapType = mapType
-    setLabelTextStyle(this.div, mapType)
-  }
-
   label.updatePosition = function (google, lat, lng) {
     this.position = new google.LatLng(lat, lng)
     this.draw()
-  }
-
-  label.updateLabelData = function (newLabelData, newSelectedTypes) {
-    this.labelData = newLabelData
-    this.selectedTypes = newSelectedTypes
-    if (!this.div) {
-      return
-    }
-    this.div.innerHTML = formatLabelHtml(newLabelData, newSelectedTypes)
   }
 
   label.setMap(mapOrPanorama)
@@ -205,9 +219,9 @@ export const createLocationMarker = (
   marker._location = location
   marker._isSaved = isSaved
 
-  // Create and attach a label for this marker. Builds labelData from
-  // the location's type_ids using typesAccess. Does nothing if the location
-  // has no displayable label data or a label already exists.
+  // Create and attach a label for this marker. The label owns all display
+  // state and derives labelData from typesAccess internally. Does nothing if
+  // the location has no displayable label data or a label already exists.
   marker.setLabel = function (typesAccess, selectedTypes, isHovered, mapType) {
     if (this._label) {
       return
@@ -224,7 +238,7 @@ export const createLocationMarker = (
       this._google,
       this._mapOrPanorama,
       this._location,
-      labelData,
+      typesAccess,
       selectedTypes,
       isHovered,
       mapType,
@@ -240,39 +254,13 @@ export const createLocationMarker = (
     }
   }
 
-  // Update label data and selected types, refreshing the rendered HTML.
-  marker.updateLabel = function (typesAccess, selectedTypes) {
+  // Update all label display state in one call. The label re-derives its
+  // content from typesAccess internally and refreshes the DOM.
+  marker.syncLabel = function (typesAccess, selectedTypes, isHovered, mapType) {
     if (!this._label) {
       return
     }
-    const newLabelData = (this._location.type_ids || [])
-      .map((id) => getDisplayLabel(typesAccess, id))
-      .filter(Boolean)
-    this._label.updateLabelData(newLabelData, selectedTypes)
-  }
-
-  // Update the label's visual style for the current map type.
-  marker.updateLabelStyle = function (mapType) {
-    if (!this._label) {
-      return
-    }
-    this._label.updateStyle(mapType)
-  }
-
-  // Move the label to the appropriate overlay pane based on hover state.
-  marker.updateLabelPane = function (isHovered) {
-    if (!this._label) {
-      return
-    }
-    this._label.moveToPane(isHovered)
-  }
-
-  // Remove the label from the map (without destroying it) or re-attach it.
-  marker.setLabelMap = function (mapOrPanorama) {
-    if (!this._label) {
-      return
-    }
-    this._label.setMap(mapOrPanorama)
+    this._label.sync(typesAccess, selectedTypes, isHovered, mapType)
   }
 
   marker.updateSavedState = function (newIsSaved) {

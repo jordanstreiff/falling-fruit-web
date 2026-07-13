@@ -122,16 +122,10 @@ const LocationMarkers = ({
 
       if (shouldShowLabel && !marker._label) {
         marker.setLabel(typesAccess, selectedTypes, isHovered, mapType)
-      }
-
-      if (!shouldShowLabel && marker._label) {
+      } else if (!shouldShowLabel && marker._label) {
         marker.removeLabel()
-      }
-
-      if (marker._label) {
-        marker.updateLabelPane(isHovered)
-        marker.updateLabelStyle(mapType)
-        marker.updateLabel(typesAccess, selectedTypes)
+      } else if (marker._label) {
+        marker.syncLabel(typesAccess, selectedTypes, isHovered, mapType)
       }
     })
   }, [
