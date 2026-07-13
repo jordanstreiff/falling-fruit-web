@@ -76,6 +76,9 @@ const createBaseLabelDiv = (isSaved) => {
 
 // Create an OverlayView label for a location. `mapOrPanorama` may be a Map or a
 // StreetViewPanorama; OverlayView supports both and projects accordingly.
+// Callers must ensure the projection is ready before calling this (e.g. by
+// waiting for the `projection_changed` event) so that `draw` can always project
+// immediately without a defensive guard.
 export const createLabel = (
   google,
   mapOrPanorama,
@@ -114,13 +117,7 @@ export const createLabel = (
 
   label.draw = function () {
     const projection = this.getProjection()
-    if (!projection) {
-      return
-    }
     const position = projection.fromLatLngToDivPixel(this.position)
-    if (!position) {
-      return
-    }
 
     const div = this.div
     div.style.left = `${position.x}px`
@@ -180,21 +177,6 @@ export const getMarkerIcon = (google, isSaved) => ({
   scaledSize: new google.Size(16, 16),
 })
 
-// Updates a markerData entry's marker icon, marker z-index, label z-index, and
-// isSaved flag to reflect a change in saved state. Keeps all Z_INDEX and icon
-// knowledge inside this module.
-export const updateMarkerSavedState = (google, markerData, isSaved) => {
-  markerData.marker.setIcon(getMarkerIcon(google, isSaved))
-  markerData.marker.setZIndex(isSaved ? Z_INDEX.SAVED : Z_INDEX.DEFAULT)
-  markerData.isSaved = isSaved
-  if (markerData.label && markerData.label.div) {
-    markerData.label.div.style.zIndex = isSaved
-      ? Z_INDEX.SAVED
-      : Z_INDEX.DEFAULT
-    markerData.label.isSaved = isSaved
-  }
-}
-
 // The orange "here" pin drawn above the selected location's dot. Uses the same
 // boxicons Map glyph (in theme.orange) as the map's MapPin in Pins.js, anchored
 // at the tip so it floats above the dot.
@@ -207,6 +189,8 @@ const getSelectedPinIcon = (google) => ({
 // Creates a standard dot marker for a location and attaches it to
 // `mapOrPanorama`. Pass `optimized: true` only for large location sets on the
 // map (not the panorama).
+// The returned marker has an `updateSavedState(isSaved, markerData)` method
+// that updates the icon, z-index, and the associated label's saved state.
 export const createLocationMarker = (
   google,
   mapOrPanorama,
@@ -214,13 +198,29 @@ export const createLocationMarker = (
   { optimized = false } = {},
 ) => {
   const isSaved = Boolean(location.in_list)
-  return new google.Marker({
+  const marker = new google.Marker({
     position: { lat: location.lat, lng: location.lng },
     map: mapOrPanorama,
     optimized,
     icon: getMarkerIcon(google, isSaved),
     zIndex: isSaved ? Z_INDEX.SAVED : Z_INDEX.DEFAULT,
   })
+
+  // Updates the marker icon, z-index, and the associated label's saved state.
+  // `markerData` is the entry stored in LocationMarkers' markersRef map.
+  marker.updateSavedState = function (newIsSaved, markerData) {
+    this.setIcon(getMarkerIcon(google, newIsSaved))
+    this.setZIndex(newIsSaved ? Z_INDEX.SAVED : Z_INDEX.DEFAULT)
+    markerData.isSaved = newIsSaved
+    if (markerData.label && markerData.label.div) {
+      markerData.label.div.style.zIndex = newIsSaved
+        ? Z_INDEX.SAVED
+        : Z_INDEX.DEFAULT
+      markerData.label.isSaved = newIsSaved
+    }
+  }
+
+  return marker
 }
 
 // Creates the orange "here" pin for the selected location and attaches it to

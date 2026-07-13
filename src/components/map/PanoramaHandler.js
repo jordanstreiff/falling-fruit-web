@@ -44,6 +44,7 @@ class PanoramaWithMarkers {
     this.markers = []
     this.labels = []
     this.cancelled = false
+    this.projectionListener = null
   }
 
   createOverlays() {
@@ -108,10 +109,25 @@ class PanoramaWithMarkers {
       )
       this.panorama.setPosition(panoLocation)
       this.panorama.setPov({ heading, pitch: 0 })
-
       this.panorama.setVisible(true)
+
+      // Wait for the projection to be ready before creating overlays, so that
+      // OverlayView.draw() can always project immediately without a guard.
+      await new Promise((resolve) => {
+        this.projectionListener = this.googleMaps.event.addListenerOnce(
+          this.panorama,
+          'projection_changed',
+          resolve,
+        )
+      })
+
+      if (this.cancelled) {
+        return {}
+      }
+
       this.createOverlays()
 
+      /*
       // bug: the markers do not immediately appear
       // until the user interacts with the screen
       // programatically jiggle the screen slightly as a workaround
@@ -124,7 +140,7 @@ class PanoramaWithMarkers {
         setTimeout(() => {
           this.panorama.setPov(currentPov)
         }, 50)
-      }, 100)
+      }, 100)*/
 
       return {}
     } catch (error) {
@@ -134,6 +150,10 @@ class PanoramaWithMarkers {
 
   disconnect() {
     this.cancelled = true
+    if (this.projectionListener) {
+      this.googleMaps.event.removeListener(this.projectionListener)
+      this.projectionListener = null
+    }
     if (this.panorama) {
       this.panorama.setVisible(false)
     }

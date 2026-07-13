@@ -2,11 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 
 import { getDisplayLabel } from '../../utils/getDisplayLabel'
-import {
-  createLabel,
-  createLocationMarker,
-  updateMarkerSavedState,
-} from './locationMarkerHelpers'
+import { createLabel, createLocationMarker } from './locationMarkerHelpers'
 
 const LocationMarkers = ({
   locations,
@@ -52,10 +48,48 @@ const LocationMarkers = ({
       }
     })
 
-    visibleLocations.forEach((location) => {
-      const isSaved = Boolean(location.in_list)
+    // Separate locations into those that need new markers created vs updated.
+    const locationsNeedingNewMarkers = visibleLocations.filter(
+      (loc) => !existingLocationIds.has(loc.id),
+    )
+    const locationsNeedingUpdate = visibleLocations.filter((loc) =>
+      existingLocationIds.has(loc.id),
+    )
 
-      if (!existingLocationIds.has(location.id)) {
+    // Update existing markers immediately — no projection needed.
+    locationsNeedingUpdate.forEach((location) => {
+      const isSaved = Boolean(location.in_list)
+      const markerData = currentMarkers.get(location.id)
+      const prevLocation = markerData.location
+      if (
+        prevLocation.lat !== location.lat ||
+        prevLocation.lng !== location.lng
+      ) {
+        markerData.marker.setPosition({
+          lat: location.lat,
+          lng: location.lng,
+        })
+        if (markerData.label) {
+          markerData.label.updatePosition(google, location.lat, location.lng)
+        }
+        markerData.location = location
+      }
+
+      if (markerData.isSaved !== isSaved) {
+        markerData.marker.updateSavedState(isSaved, markerData)
+      }
+
+      const newLabelData = (location.type_ids || [])
+        .map((id) => getDisplayLabel(typesAccess, id))
+        .filter(Boolean)
+      markerData.labelData = newLabelData
+    })
+
+    // Create new markers only once the projection is ready, so that
+    // OverlayView.draw() can always project immediately without a guard.
+    const createNewMarkers = () => {
+      locationsNeedingNewMarkers.forEach((location) => {
+        const isSaved = Boolean(location.in_list)
         const labelData = (location.type_ids || [])
           .map((id) => getDisplayLabel(typesAccess, id))
           .filter(Boolean)
@@ -86,33 +120,35 @@ const LocationMarkers = ({
           location,
           isSaved,
         })
-      } else {
-        const markerData = currentMarkers.get(location.id)
-        const prevLocation = markerData.location
-        if (
-          prevLocation.lat !== location.lat ||
-          prevLocation.lng !== location.lng
-        ) {
-          markerData.marker.setPosition({
-            lat: location.lat,
-            lng: location.lng,
-          })
-          if (markerData.label) {
-            markerData.label.updatePosition(google, location.lat, location.lng)
-          }
-          markerData.location = location
-        }
+      })
+    }
 
-        if (markerData.isSaved !== isSaved) {
-          updateMarkerSavedState(google, markerData, isSaved)
-        }
+    // Check if the projection is already available; if not, wait for it.
+    const overlay = new google.OverlayView()
+    overlay.onAdd = () => void 0
+    overlay.draw = () => void 0
+    overlay.onRemove = () => void 0
+    overlay.setMap(googleMap)
 
-        const newLabelData = (location.type_ids || [])
-          .map((id) => getDisplayLabel(typesAccess, id))
-          .filter(Boolean)
-        markerData.labelData = newLabelData
+    if (overlay.getProjection()) {
+      overlay.setMap(null)
+      createNewMarkers()
+    } else {
+      const listener = google.event.addListenerOnce(
+        googleMap,
+        'projection_changed',
+        () => {
+          overlay.setMap(null)
+          createNewMarkers()
+        },
+      )
+      // Return a cleanup that removes the listener if the effect re-runs before
+      // the projection fires.
+      return () => {
+        google.event.removeListener(listener)
+        overlay.setMap(null)
       }
-    })
+    }
 
     currentMarkers.forEach((markerData, locationId) => {
       const isHovered = hoveredLocationId === locationId
