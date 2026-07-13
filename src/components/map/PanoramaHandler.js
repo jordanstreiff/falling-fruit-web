@@ -7,7 +7,6 @@ import { MapType } from '../../constants/settings'
 import { addLocationWithoutPanorama } from '../../redux/miscSlice'
 import { useAppHistory } from '../../utils/useAppHistory'
 import {
-  createLocationLabel,
   createLocationMarker,
   createSelectedPinMarker,
 } from './locationMarkerHelpers'
@@ -37,7 +36,6 @@ class PanoramaWithMarkers {
     this.selectedTypes = options.selectedTypes
     this.panorama = null
     this.markers = []
-    this.labels = []
     this.cancelled = false
     this.projectionListener = null
   }
@@ -48,24 +46,17 @@ class PanoramaWithMarkers {
       const isSelected = location.id === this.selectedLocationId
 
       const marker = createLocationMarker(google, this.panorama, location)
-      this.markers.push(marker)
-
-      if (isSelected) {
-        const pin = createSelectedPinMarker(google, this.panorama, location)
-        this.markers.push(pin)
-      }
-
-      const label = createLocationLabel(
-        google,
-        this.panorama,
-        location,
+      marker.setLabel(
         this.typesAccess,
         this.selectedTypes,
         false,
         MapType.Hybrid,
       )
-      if (label) {
-        this.labels.push(label)
+      this.markers.push(marker)
+
+      if (isSelected) {
+        const pin = createSelectedPinMarker(google, this.panorama, location)
+        this.markers.push(pin)
       }
     })
   }
@@ -116,21 +107,6 @@ class PanoramaWithMarkers {
 
       this.createOverlays()
 
-      /*
-      // bug: the markers do not immediately appear
-      // until the user interacts with the screen
-      // programatically jiggle the screen slightly as a workaround
-      setTimeout(() => {
-        const currentPov = this.panorama.getPov()
-        this.panorama.setPov({
-          ...currentPov,
-          heading: currentPov.heading + 0.1,
-        })
-        setTimeout(() => {
-          this.panorama.setPov(currentPov)
-        }, 50)
-      }, 100)*/
-
       return {}
     } catch (error) {
       return { error }
@@ -146,10 +122,11 @@ class PanoramaWithMarkers {
     if (this.panorama) {
       this.panorama.setVisible(false)
     }
-    this.markers.forEach((marker) => marker.setMap(null))
-    this.labels.forEach((label) => label.setMap(null))
+    this.markers.forEach((marker) => {
+      marker.removeLabel?.()
+      marker.setMap(null)
+    })
     this.markers = []
-    this.labels = []
   }
 }
 

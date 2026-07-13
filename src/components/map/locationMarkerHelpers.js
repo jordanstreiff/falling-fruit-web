@@ -161,45 +161,11 @@ const createLabel = (
     if (!this.div) {
       return
     }
-    const newHtml = formatLabelHtml(newLabelData, newSelectedTypes)
-    this.div.innerHTML = newHtml
+    this.div.innerHTML = formatLabelHtml(newLabelData, newSelectedTypes)
   }
 
   label.setMap(mapOrPanorama)
   return label
-}
-
-// Higher-level label factory. Builds labelData from the location's type_ids
-// using typesAccess, then delegates to createLabel. Returns null if the
-// location has no displayable label data.
-export const createLocationLabel = (
-  google,
-  mapOrPanorama,
-  location,
-  typesAccess,
-  selectedTypes,
-  isHovered,
-  mapType,
-) => {
-  const isSaved = Boolean(location.in_list)
-  const labelData = (location.type_ids || [])
-    .map((id) => getDisplayLabel(typesAccess, id))
-    .filter(Boolean)
-
-  if (labelData.length === 0) {
-    return null
-  }
-
-  return createLabel(
-    google,
-    mapOrPanorama,
-    location,
-    labelData,
-    selectedTypes,
-    isHovered,
-    mapType,
-    isSaved,
-  )
 }
 
 const getMarkerIcon = (google, isSaved) => ({
@@ -232,15 +198,100 @@ export const createLocationMarker = (
     zIndex: isSaved ? Z_INDEX.SAVED : Z_INDEX.DEFAULT,
   })
 
-  marker.updateSavedState = function (newIsSaved, markerData) {
-    this.setIcon(getMarkerIcon(google, newIsSaved))
+  // Internal label state
+  marker._label = null
+  marker._google = google
+  marker._mapOrPanorama = mapOrPanorama
+  marker._location = location
+  marker._isSaved = isSaved
+
+  // Create and attach a label for this marker. Builds labelData from
+  // the location's type_ids using typesAccess. Does nothing if the location
+  // has no displayable label data or a label already exists.
+  marker.setLabel = function (typesAccess, selectedTypes, isHovered, mapType) {
+    if (this._label) {
+      return
+    }
+    const labelData = (this._location.type_ids || [])
+      .map((id) => getDisplayLabel(typesAccess, id))
+      .filter(Boolean)
+
+    if (labelData.length === 0) {
+      return
+    }
+
+    this._label = createLabel(
+      this._google,
+      this._mapOrPanorama,
+      this._location,
+      labelData,
+      selectedTypes,
+      isHovered,
+      mapType,
+      this._isSaved,
+    )
+  }
+
+  // Remove and destroy the label if one exists.
+  marker.removeLabel = function () {
+    if (this._label) {
+      this._label.setMap(null)
+      this._label = null
+    }
+  }
+
+  // Update label data and selected types, refreshing the rendered HTML.
+  marker.updateLabel = function (typesAccess, selectedTypes) {
+    if (!this._label) {
+      return
+    }
+    const newLabelData = (this._location.type_ids || [])
+      .map((id) => getDisplayLabel(typesAccess, id))
+      .filter(Boolean)
+    this._label.updateLabelData(newLabelData, selectedTypes)
+  }
+
+  // Update the label's visual style for the current map type.
+  marker.updateLabelStyle = function (mapType) {
+    if (!this._label) {
+      return
+    }
+    this._label.updateStyle(mapType)
+  }
+
+  // Move the label to the appropriate overlay pane based on hover state.
+  marker.updateLabelPane = function (isHovered) {
+    if (!this._label) {
+      return
+    }
+    this._label.moveToPane(isHovered)
+  }
+
+  // Remove the label from the map (without destroying it) or re-attach it.
+  marker.setLabelMap = function (mapOrPanorama) {
+    if (!this._label) {
+      return
+    }
+    this._label.setMap(mapOrPanorama)
+  }
+
+  marker.updateSavedState = function (newIsSaved) {
+    this._isSaved = newIsSaved
+    this.setIcon(getMarkerIcon(this._google, newIsSaved))
     this.setZIndex(newIsSaved ? Z_INDEX.SAVED : Z_INDEX.DEFAULT)
-    markerData.isSaved = newIsSaved
-    if (markerData.label && markerData.label.div) {
-      markerData.label.div.style.zIndex = newIsSaved
+    if (this._label && this._label.div) {
+      this._label.div.style.zIndex = newIsSaved
         ? Z_INDEX.SAVED
         : Z_INDEX.DEFAULT
-      markerData.label.isSaved = newIsSaved
+      this._label.isSaved = newIsSaved
+    }
+  }
+
+  marker.updatePosition = function (lat, lng) {
+    this._location = { ...this._location, lat, lng }
+    this.setPosition({ lat, lng })
+    if (this._label) {
+      this._label.updatePosition(this._google, lat, lng)
     }
   }
 

@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 
-import {
-  createLocationLabel,
-  createLocationMarker,
-} from './locationMarkerHelpers'
+import { createLocationMarker } from './locationMarkerHelpers'
 
 const LocationMarkers = ({
   locations,
@@ -38,13 +35,11 @@ const LocationMarkers = ({
 
     existingLocationIds.forEach((locationId) => {
       if (!newLocationIds.has(locationId)) {
-        const markerData = currentMarkers.get(locationId)
-        if (markerData) {
-          markerData.marker.setMap(null)
-          if (markerData.label) {
-            markerData.label.setMap(null)
-          }
-          google.event.clearInstanceListeners(markerData.marker)
+        const marker = currentMarkers.get(locationId)
+        if (marker) {
+          marker.removeLabel()
+          marker.setMap(null)
+          google.event.clearInstanceListeners(marker)
           currentMarkers.delete(locationId)
         }
       }
@@ -60,25 +55,18 @@ const LocationMarkers = ({
 
     // Update existing markers immediately — no projection needed.
     locationsNeedingUpdate.forEach((location) => {
-      const isSaved = Boolean(location.in_list)
-      const markerData = currentMarkers.get(location.id)
-      const prevLocation = markerData.location
+      const marker = currentMarkers.get(location.id)
+      const prevLocation = marker._location
+
       if (
         prevLocation.lat !== location.lat ||
         prevLocation.lng !== location.lng
       ) {
-        markerData.marker.setPosition({
-          lat: location.lat,
-          lng: location.lng,
-        })
-        if (markerData.label) {
-          markerData.label.updatePosition(google, location.lat, location.lng)
-        }
-        markerData.location = location
+        marker.updatePosition(location.lat, location.lng)
       }
 
-      if (markerData.isSaved !== isSaved) {
-        markerData.marker.updateSavedState(isSaved, markerData)
+      if (marker._isSaved !== Boolean(location.in_list)) {
+        marker.updateSavedState(Boolean(location.in_list))
       }
     })
 
@@ -105,12 +93,7 @@ const LocationMarkers = ({
           })
         }
 
-        currentMarkers.set(location.id, {
-          marker,
-          label: null,
-          location,
-          isSaved: Boolean(location.in_list),
-        })
+        currentMarkers.set(location.id, marker)
       })
     }
 
@@ -141,53 +124,22 @@ const LocationMarkers = ({
       }
     }
 
-    currentMarkers.forEach((markerData, locationId) => {
+    currentMarkers.forEach((marker, locationId) => {
       const isHovered = hoveredLocationId === locationId
       const shouldShowLabel = showLabels || isHovered
 
-      if (shouldShowLabel && !markerData.label) {
-        markerData.label = createLocationLabel(
-          google,
-          googleMap,
-          markerData.location,
-          typesAccess,
-          selectedTypes,
-          isHovered,
-          mapType,
-        )
+      if (shouldShowLabel && !marker._label) {
+        marker.setLabel(typesAccess, selectedTypes, isHovered, mapType)
       }
 
-      if (!shouldShowLabel && markerData.label) {
-        markerData.label.setMap(null)
-        markerData.label = null
+      if (!shouldShowLabel && marker._label) {
+        marker.removeLabel()
       }
 
-      if (markerData.label && markerData.label.div) {
-        if (markerData.label.moveToPane) {
-          markerData.label.moveToPane(isHovered)
-        }
-
-        if (markerData.label.updateStyle) {
-          markerData.label.updateStyle(mapType)
-        }
-
-        if (markerData.label.updateLabelData) {
-          const newLabelData = (markerData.location.type_ids || [])
-            .map((id) => {
-              const { getDisplayLabel } = require('../../utils/getDisplayLabel')
-              return getDisplayLabel(typesAccess, id)
-            })
-            .filter(Boolean)
-          markerData.label.updateLabelData(newLabelData, selectedTypes)
-        }
-
-        const spans =
-          markerData.label.div.querySelectorAll('span[data-type-id]')
-        spans.forEach((span) => {
-          const typeId = parseInt(span.getAttribute('data-type-id'), 10)
-          const isSelected = selectedTypes.includes(typeId)
-          span.style.opacity = isSelected ? '1.0' : '0.5'
-        })
+      if (marker._label) {
+        marker.updateLabelPane(isHovered)
+        marker.updateLabelStyle(mapType)
+        marker.updateLabel(typesAccess, selectedTypes)
       }
     })
   }, [
@@ -210,12 +162,10 @@ const LocationMarkers = ({
         return
       }
 
-      markersRef.current.forEach((markerData) => {
-        markerData.marker.setMap(null)
-        if (markerData.label) {
-          markerData.label.setMap(null)
-        }
-        google.event.clearInstanceListeners(markerData.marker)
+      markersRef.current.forEach((marker) => {
+        marker.removeLabel()
+        marker.setMap(null)
+        google.event.clearInstanceListeners(marker)
       })
 
       markersRef.current.clear()
