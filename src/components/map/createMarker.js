@@ -180,7 +180,6 @@ export const createLocationMarker = (
   marker._isSaved = isSaved
   marker._isHovered = false
 
-  // These are kept up to date by syncLabel() calls from LocationMarkers
   marker._typesAccess = null
   marker._selectedTypes = null
   marker._showLabels = false
@@ -207,8 +206,6 @@ export const createLocationMarker = (
     }
   }
 
-  // Called by LocationMarkers whenever display settings change.
-  // Adds/removes/updates the label according to showLabels and hover state.
   marker.syncLabel = function (
     typesAccess,
     selectedTypes,
