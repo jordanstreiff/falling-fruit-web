@@ -30,28 +30,16 @@ const createTextShadow = (color, size = 1, times = 1) => {
   return shadows.join(', ')
 }
 
-const getLabelStyleConfig = (invertColors) => {
-  if (invertColors) {
-    return {
-      fontWeight: 500,
-      color: theme.background,
-      textShadow: createTextShadow(theme.headerText, 2, 5),
-      backgroundColor: 'unset',
-    }
-  }
-  return {
-    fontWeight: 500,
-    color: theme.secondaryText,
-    textShadow: createTextShadow(theme.background, 2, 10),
-    backgroundColor: 'unset',
-  }
-}
-
 const setLabelTextStyle = (div, invertColors) => {
-  const config = getLabelStyleConfig(invertColors)
-  Object.keys(config).forEach((key) => {
-    div.style[key] = config[key]
-  })
+  div.style.fontWeight = 500
+  div.style.backgroundColor = 'unset'
+  if (invertColors) {
+    div.style.color = theme.background
+    div.style.textShadow = createTextShadow(theme.headerText, 2, 5)
+  } else {
+    div.style.color = theme.secondaryText
+    div.style.textShadow = createTextShadow(theme.background, 2, 10)
+  }
 }
 
 const createBaseLabelDiv = (isSaved) => {
