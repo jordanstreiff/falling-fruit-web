@@ -52,11 +52,9 @@ class PanoramaWithMarkers {
       const isSaved = Boolean(location.in_list)
       const isSelected = location.id === this.selectedLocationId
 
-      // Same dot as the map (blue by default, orange when saved).
       const marker = createLocationMarker(google, this.panorama, location)
       this.markers.push(marker)
 
-      // The selected location also gets the orange "here" pin above its dot.
       if (isSelected) {
         const pin = createSelectedPinMarker(google, this.panorama, location)
         this.markers.push(pin)
@@ -66,9 +64,7 @@ class PanoramaWithMarkers {
         .map((id) => getDisplayLabel(this.typesAccess, id))
         .filter(Boolean)
       if (labelData.length > 0) {
-        // Always use the satellite/hybrid label style (white text, dark
-        // outline) since the panorama is imagery — more readable than the
-        // road-map style regardless of the map's current type.
+        const panoramaMapType = MapType.Hybrid
         const label = createLabel(
           google,
           this.panorama,
@@ -76,7 +72,7 @@ class PanoramaWithMarkers {
           labelData,
           this.selectedTypes,
           false,
-          MapType.Hybrid,
+          panoramaMapType,
           isSaved,
         )
         this.labels.push(label)

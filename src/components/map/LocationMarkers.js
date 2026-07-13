@@ -103,7 +103,6 @@ const LocationMarkers = ({
           markerData.location = location
         }
 
-        // Update marker icon and zIndex if saved state changed
         if (markerData.isSaved !== isSaved) {
           updateMarkerSavedState(google, markerData, isSaved)
         }
