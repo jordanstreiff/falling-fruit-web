@@ -114,7 +114,13 @@ export const createLabel = (
 
   label.draw = function () {
     const projection = this.getProjection()
+    if (!projection) {
+      return
+    }
     const position = projection.fromLatLngToDivPixel(this.position)
+    if (!position) {
+      return
+    }
 
     const div = this.div
     div.style.left = `${position.x}px`
