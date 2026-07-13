@@ -1,5 +1,4 @@
 import { MapType } from '../../constants/settings'
-import { getDisplayLabel } from '../../utils/getDisplayLabel'
 import { theme } from '../ui/GlobalStyle'
 
 const Z_INDEX = {
@@ -105,7 +104,7 @@ const createLabel = (
   // Derive labelData from typesAccess and the location's type_ids.
   label._buildLabelData = function () {
     return (location.type_ids || [])
-      .map((id) => getDisplayLabel(this.typesAccess, id))
+      .map((id) => this.typesAccess.getDisplayLabel(id))
       .filter(Boolean)
   }
 
@@ -227,7 +226,7 @@ export const createLocationMarker = (
       return
     }
     const labelData = (this._location.type_ids || [])
-      .map((id) => getDisplayLabel(typesAccess, id))
+      .map((id) => typesAccess.getDisplayLabel(id))
       .filter(Boolean)
 
     if (labelData.length === 0) {
