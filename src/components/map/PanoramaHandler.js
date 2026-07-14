@@ -117,9 +117,6 @@ const PanoramaHandler = () => {
     removeSelectedPin()
   }
 
-  // Moves the selected pin to the new location without touching the panorama
-  // camera or re-fetching panorama data. Used when switching locations while
-  // already in street view.
   const movePin = () => {
     if (!googleMap || !googleMaps || !location) {
       return
@@ -266,8 +263,6 @@ const PanoramaHandler = () => {
   useEffect(() => {
     if (showStreetView) {
       if (panoramaActiveRef.current) {
-        // Panorama is already open — just move the pin to the new location
-        // without re-fetching panorama data or repositioning the camera.
         movePin()
       } else {
         connect()
@@ -277,11 +272,6 @@ const PanoramaHandler = () => {
     }
 
     return () => {
-      // If street view is still open (e.g. navigating to a different location
-      // while staying in panorama mode), only clean up listeners and the
-      // selected pin — do NOT hide the panorama. This prevents the panorama
-      // from closing and reopening when clicking a location marker in street
-      // view.
       if (showStreetViewRef.current) {
         disconnectListenersOnly()
       } else {
