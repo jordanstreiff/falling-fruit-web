@@ -11,6 +11,9 @@ import throttle from '../../utils/throttle'
 import { useAppHistory } from '../../utils/useAppHistory'
 import { createLocationMarker, createSelectedPinMarker } from './createMarker'
 
+// Only show labels for locations within this many metres of the panorama centre.
+const PANORAMA_LABEL_RADIUS_METRES = 100
+
 class PanoramaWithMarkers {
   constructor(googleMap, googleMaps, options) {
     this.googleMap = googleMap
@@ -154,9 +157,21 @@ const PanoramaHandler = () => {
 
   const connect = async () => {
     if (showStreetView && googleMap && googleMaps && location) {
+      // Filter locations to only those within the label radius of the selected
+      // location, so the panorama isn't cluttered with labels for distant spots.
+      const centerLatLng = new googleMaps.LatLng(location.lat, location.lng)
+      const nearbyLocations = locations.filter((loc) => {
+        const locLatLng = new googleMaps.LatLng(loc.lat, loc.lng)
+        const distance = googleMaps.geometry.spherical.computeDistanceBetween(
+          centerLatLng,
+          locLatLng,
+        )
+        return distance <= PANORAMA_LABEL_RADIUS_METRES
+      })
+
       const instance = new PanoramaWithMarkers(googleMap, googleMaps, {
         centerLocation: location,
-        locations,
+        locations: nearbyLocations,
         selectedLocationId: location.id,
         typesAccess,
         selectedTypes,
