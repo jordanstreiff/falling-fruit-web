@@ -4,12 +4,30 @@ import { useSelector } from 'react-redux'
 import { MapType } from '../../constants/settings'
 import { createLocationMarker } from './createMarker'
 
+// Only show labels for locations within this many metres of the panorama centre.
+const PANORAMA_LABEL_RADIUS_METRES = 100
+
+/**
+ * Approximate distance in metres between two lat/lng points using a simple
+ * equirectangular projection. Accurate enough for short distances (< ~1 km)
+ * and avoids calling the Google Maps geometry library.
+ */
+const approxDistanceMetres = (lat1, lng1, lat2, lng2) => {
+  const R = 6_371_000 // Earth radius in metres
+  const dLat = ((lat2 - lat1) * Math.PI) / 180
+  const dLng = ((lng2 - lng1) * Math.PI) / 180
+  const avgLat = ((lat1 + lat2) / 2) * (Math.PI / 180)
+  const x = dLng * Math.cos(avgLat)
+  return R * Math.sqrt(dLat * dLat + x * x)
+}
+
 const LocationMarkers = ({
   locations,
   googleMap,
   getGoogleMaps,
   onLocationClick,
   showLabels,
+  panoramaCenter,
 }) => {
   const markersRef = useRef(new Map())
   const typesAccess = useSelector((state) => state.type.typesAccess)
@@ -25,6 +43,26 @@ const LocationMarkers = ({
       return googleMap.getStreetView()
     }
     return googleMap
+  }
+
+  /**
+   * Returns whether a location's label should be shown, taking into account
+   * the panorama-radius filter when Street View is active.
+   */
+  const shouldShowLabel = (location) => {
+    if (!showLabels && !panoramaReady) {
+      return false
+    }
+    if (panoramaReady && panoramaCenter) {
+      const dist = approxDistanceMetres(
+        panoramaCenter.lat,
+        panoramaCenter.lng,
+        location.lat,
+        location.lng,
+      )
+      return dist <= PANORAMA_LABEL_RADIUS_METRES
+    }
+    return showLabels
   }
 
   useEffect(() => {
@@ -119,12 +157,9 @@ const LocationMarkers = ({
       overlay.setMap(null)
       createNewMarkers()
     } else {
-      const eventName = panoramaReady
-        ? 'projection_changed'
-        : 'projection_changed'
       const listener = google.event.addListenerOnce(
         mapTarget,
-        eventName,
+        'projection_changed',
         () => {
           overlay.setMap(null)
           createNewMarkers()
@@ -137,7 +172,13 @@ const LocationMarkers = ({
     }
 
     currentMarkers.forEach((marker) => {
-      marker.syncLabel(typesAccess, selectedTypes, showLabels, invertColors)
+      const effectiveShowLabel = shouldShowLabel(marker._location)
+      marker.syncLabel(
+        typesAccess,
+        selectedTypes,
+        effectiveShowLabel,
+        invertColors,
+      )
     })
   }, [
     locations,
@@ -149,6 +190,7 @@ const LocationMarkers = ({
     showLabels,
     invertColors,
     panoramaReady,
+    panoramaCenter,
   ])
 
   useEffect(

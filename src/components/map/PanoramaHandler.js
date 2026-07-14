@@ -10,20 +10,23 @@ import { fetchLocations } from '../../redux/viewChange'
 import { updateLastMapView } from '../../redux/viewportSlice'
 import throttle from '../../utils/throttle'
 import { useAppHistory } from '../../utils/useAppHistory'
+import { createSelectedPinMarker } from './createMarker'
 
 /**
- * PanoramaHandlerNew
+ * PanoramaHandler
  *
  * Responsibilities:
  *  - Initialise / tear down the Google Street View panorama.
+ *  - Place a selected-pin marker on the panorama at the current location.
  *  - Dispatch setPanoramaReady(true) once the panorama projection is available,
  *    so that other components (e.g. a marker layer) know they can safely attach
  *    overlays to it.
  *  - Keep the browser URL and Redux viewport in sync as the user moves through
  *    Street View.
- *  - Does NOT create or manage any map/panorama markers.
+ *  - Does NOT create or manage regular location markers (that is handled by
+ *    LocationMarkers).
  */
-const PanoramaHandlerNew = () => {
+const PanoramaHandler = () => {
   const { t } = useTranslation()
   const dispatch = useDispatch()
   const history = useAppHistory()
@@ -45,9 +48,17 @@ const PanoramaHandlerNew = () => {
   // Refs used to clean up listeners and guard against stale async callbacks.
   const projectionListenerRef = useRef(null)
   const positionListenerRef = useRef(null)
+  const selectedPinRef = useRef(null)
   // Incremented each time we start a new connect() so stale async callbacks
   // can detect they've been superseded.
   const connectIdRef = useRef(0)
+
+  const removeSelectedPin = () => {
+    if (selectedPinRef.current) {
+      selectedPinRef.current.setMap(null)
+      selectedPinRef.current = null
+    }
+  }
 
   const disconnect = () => {
     // Remove listeners before hiding the panorama.
@@ -59,6 +70,8 @@ const PanoramaHandlerNew = () => {
       googleMaps.event.removeListener(positionListenerRef.current)
       positionListenerRef.current = null
     }
+
+    removeSelectedPin()
 
     if (googleMap) {
       const panorama = googleMap.getStreetView()
@@ -134,6 +147,14 @@ const PanoramaHandlerNew = () => {
       return
     }
 
+    // Place a pin at the selected location on the panorama.
+    removeSelectedPin()
+    selectedPinRef.current = createSelectedPinMarker(
+      googleMaps,
+      panorama,
+      location,
+    )
+
     // Signal to the rest of the app that the panorama is ready.
     dispatch(setPanoramaReady(true))
 
@@ -180,4 +201,4 @@ const PanoramaHandlerNew = () => {
   return null
 }
 
-export default PanoramaHandlerNew
+export default PanoramaHandler
