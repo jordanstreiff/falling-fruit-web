@@ -70,7 +70,7 @@ const createLabel = (
   label.selectedTypes = selectedTypes
   label.locationId = location.id
   label.overlayLayerPane = null
-  label.overlayMouseTargetPane = null
+  label.floatPane = null
   label.isHovered = false
   label.invertColors = invertColors
   label.isSaved = isSaved
@@ -89,10 +89,8 @@ const createLabel = (
     this.div = div
     const panes = this.getPanes()
     this.overlayLayerPane = panes.overlayLayer
-    this.overlayMouseTargetPane = panes.overlayMouseTarget
-    const targetPane = this.isHovered
-      ? this.overlayMouseTargetPane
-      : this.overlayLayerPane
+    this.floatPane = panes.floatPane
+    const targetPane = this.isHovered ? this.floatPane : this.overlayLayerPane
     targetPane.appendChild(div)
   }
 
@@ -135,9 +133,7 @@ const createLabel = (
       this.selectedTypes,
     )
 
-    const targetPane = this.isHovered
-      ? this.overlayMouseTargetPane
-      : this.overlayLayerPane
+    const targetPane = this.isHovered ? this.floatPane : this.overlayLayerPane
     if (this.div.parentNode !== targetPane) {
       targetPane.appendChild(this.div)
     }
