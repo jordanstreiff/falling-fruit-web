@@ -137,6 +137,14 @@ const PanoramaHandler = () => {
   const dispatch = useDispatch()
   const panoramaWithMarkerRef = useRef(null)
 
+  // Keep a ref to the latest locations so the position-changed callback can
+  // read them without being a reactive dependency that would re-trigger the
+  // panorama setup effect.
+  const locationsRef = useRef(locations)
+  useEffect(() => {
+    locationsRef.current = locations
+  }, [locations])
+
   const connect = async () => {
     if (showStreetView && googleMap && googleMaps && location) {
       const instance = new PanoramaWithMarkers(googleMap, googleMaps, {
@@ -212,8 +220,11 @@ const PanoramaHandler = () => {
     googleMaps,
     location,
     typesAccess,
-    locations,
     selectedTypes,
+    // `locations` is intentionally omitted: updating locations (e.g. after the
+    // user moves the panorama) must not re-initialise the panorama. The latest
+    // locations are accessed via locationsRef inside the position-changed
+    // callback instead.
   ])
 
   return null
