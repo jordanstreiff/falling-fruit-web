@@ -16,7 +16,6 @@ const LocationMarkers = ({
   const { types: selectedTypes } = useSelector((state) => state.filter)
   const { mapType } = useSelector((state) => state.settings)
   const invertColors = mapType === MapType.Hybrid
-  const streetViewOpen = useSelector((state) => state.location.streetViewOpen)
 
   useEffect(() => {
     if (!googleMap || !getGoogleMaps) {
@@ -26,10 +25,7 @@ const LocationMarkers = ({
     const google = getGoogleMaps()
     const currentMarkers = markersRef.current
 
-    // If street view is open, disconnect the locations here, and manage them there
-    const visibleLocations = streetViewOpen ? [] : locations
-
-    const newLocationIds = new Set(visibleLocations.map((loc) => loc.id))
+    const newLocationIds = new Set(locations.map((loc) => loc.id))
     const existingLocationIds = new Set(currentMarkers.keys())
 
     existingLocationIds.forEach((locationId) => {
@@ -45,10 +41,10 @@ const LocationMarkers = ({
       }
     })
 
-    const locationsNeedingNewMarkers = visibleLocations.filter(
+    const locationsNeedingNewMarkers = locations.filter(
       (loc) => !existingLocationIds.has(loc.id),
     )
-    const locationsNeedingUpdate = visibleLocations.filter((loc) =>
+    const locationsNeedingUpdate = locations.filter((loc) =>
       existingLocationIds.has(loc.id),
     )
 
@@ -71,7 +67,7 @@ const LocationMarkers = ({
     const createNewMarkers = () => {
       locationsNeedingNewMarkers.forEach((location) => {
         const marker = createLocationMarker(google, googleMap, location, {
-          optimized: visibleLocations.length > 100,
+          optimized: locations.length > 100,
         })
 
         if (onLocationClick) {
@@ -122,7 +118,6 @@ const LocationMarkers = ({
     selectedTypes,
     showLabels,
     invertColors,
-    streetViewOpen,
   ])
 
   useEffect(
