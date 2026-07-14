@@ -101,10 +101,11 @@ const createLabel = (
     const projection = this.getProjection()
     const position = projection.fromLatLngToDivPixel(this.position)
 
-    const div = this.div
-    div.style.left = `${position.x}px`
-    div.style.top = `${position.y}px`
-    div.style.transform = 'translate(-50%, 0)'
+    if (position) {
+      this.div.style.left = `${position.x}px`
+      this.div.style.top = `${position.y}px`
+      this.div.style.transform = 'translate(-50%, 0)'
+    }
   }
 
   label.onRemove = function () {
