@@ -69,6 +69,13 @@ const PanoramaHandler = () => {
   // a new panorama position still falls within already-fetched data.
   const lastFetchedBoundsRef = useRef(null)
 
+  // Track whether street view is currently open so the cleanup function can
+  // decide whether to fully disconnect or just clean up listeners.
+  const showStreetViewRef = useRef(showStreetView)
+  useEffect(() => {
+    showStreetViewRef.current = showStreetView
+  }, [showStreetView])
+
   const removeSelectedPin = () => {
     if (selectedPinRef.current) {
       selectedPinRef.current.setMap(null)
@@ -95,6 +102,21 @@ const PanoramaHandler = () => {
     }
 
     dispatch(setPanoramaReady(false))
+  }
+
+  // Cleans up listeners and the selected pin without hiding the panorama.
+  // Used when reconnecting to a new location while staying in street view.
+  const disconnectListenersOnly = () => {
+    if (projectionListenerRef.current && googleMaps) {
+      googleMaps.event.removeListener(projectionListenerRef.current)
+      projectionListenerRef.current = null
+    }
+    if (positionListenerRef.current && googleMaps) {
+      googleMaps.event.removeListener(positionListenerRef.current)
+      positionListenerRef.current = null
+    }
+
+    removeSelectedPin()
   }
 
   const connect = async () => {
@@ -232,7 +254,16 @@ const PanoramaHandler = () => {
     }
 
     return () => {
-      disconnect()
+      // If street view is still open (e.g. navigating to a different location
+      // while staying in panorama mode), only clean up listeners and the
+      // selected pin — do NOT hide the panorama. This prevents the panorama
+      // from closing and reopening when clicking a location marker in street
+      // view.
+      if (showStreetViewRef.current) {
+        disconnectListenersOnly()
+      } else {
+        disconnect()
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showStreetView, googleMap, googleMaps, location])
