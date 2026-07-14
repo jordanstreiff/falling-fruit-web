@@ -132,7 +132,6 @@ const PanoramaHandler = () => {
       return
     }
 
-    // Place a pin at the selected location on the panorama.
     removeSelectedPin()
     selectedPinRef.current = createSelectedPinMarker(
       googleMaps,
@@ -140,11 +139,8 @@ const PanoramaHandler = () => {
       location,
     )
 
-    // Signal to the rest of the app that the panorama is ready.
     dispatch(setPanoramaReady(true))
 
-    // Throttled handler: keep URL and Redux viewport in sync as the user
-    // navigates through Street View.
     const handlePositionChanged = throttle(() => {
       const pos = panorama.getPosition()
       if (!pos) {
@@ -153,9 +149,6 @@ const PanoramaHandler = () => {
       const newCenter = { lat: pos.lat(), lng: pos.lng() }
       const zoom = googleMap.getZoom()
 
-      // Recalculate bounds centered on the panorama's current position.
-      // We derive the half-spans from the map's current bounds so the
-      // viewport size is preserved, but re-center them on the pano position.
       const mapBounds = googleMap.getBounds()
       let bounds
       if (mapBounds) {
@@ -174,7 +167,6 @@ const PanoramaHandler = () => {
       const width = googleMap.getDiv().offsetWidth
       const height = googleMap.getDiv().offsetHeight
       const newView = { center: newCenter, zoom, bounds, width, height }
-      console.log({ newView })
 
       dispatch(updateLastMapView(newView))
       dispatch(fetchLocations())
