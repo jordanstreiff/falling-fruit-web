@@ -556,7 +556,7 @@ const MapPage = ({ isDesktop }) => {
           ))}
           <LocationMarkers
             locations={allLocations}
-            googleMap={googleMap}
+            map={googleMap}
             getGoogleMaps={getGoogleMaps}
             onLocationClick={handleLocationClick}
             showLabels={showLabels}
