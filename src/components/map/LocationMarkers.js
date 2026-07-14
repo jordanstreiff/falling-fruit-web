@@ -4,14 +4,7 @@ import { useSelector } from 'react-redux'
 import { MapType } from '../../constants/settings'
 import { createLocationMarker } from './createMarker'
 
-// Only show labels for locations within this many metres of the panorama centre.
 const PANORAMA_LABEL_RADIUS_METRES = 100
-
-/**
- * Approximate distance in metres between two lat/lng points using a simple
- * equirectangular projection. Accurate enough for short distances (< ~1 km)
- * and avoids calling the Google Maps geometry library.
- */
 const approxDistanceMetres = (lat1, lng1, lat2, lng2) => {
   const R = 6_371_000 // Earth radius in metres
   const dLat = ((lat2 - lat1) * Math.PI) / 180
@@ -35,26 +28,15 @@ const LocationMarkers = ({
   const invertColors = mapType === MapType.Hybrid
   const panoramaReady = useSelector((state) => state.map.panoramaReady)
 
-  // Always up-to-date reference to the click handler so that marker listeners
-  // registered at creation time don't capture a stale closure. This is the key
-  // fix: when showStreetView changes in MapPage the parent passes a new
-  // onLocationClick, but existing Google Maps listeners would otherwise keep
-  // the old one. By indirecting through a ref the listener always calls the
-  // current handler.
   const onLocationClickRef = useRef(onLocationClick)
   useEffect(() => {
     onLocationClickRef.current = onLocationClick
   }, [onLocationClick])
 
-  // When Street View is active, PanoramaHandler dispatches updateLastMapView
-  // as the user moves through the panorama, so the viewport center always
-  // reflects the current panorama position.
   const viewportCenter = useSelector(
     (state) => state.viewport.lastMapView?.center,
   )
 
-  // Determine the current render target: panorama when Street View is active,
-  // otherwise the regular map.
   const getMapTarget = () => {
     if (panoramaReady && googleMap) {
       return googleMap.getStreetView()
@@ -62,10 +44,6 @@ const LocationMarkers = ({
     return googleMap
   }
 
-  /**
-   * Returns whether a location's label should be shown, taking into account
-   * the panorama-radius filter when Street View is active.
-   */
   const shouldShowLabel = (location) => {
     if (panoramaReady) {
       if (!viewportCenter) {
@@ -98,7 +76,6 @@ const LocationMarkers = ({
     const newLocationIds = new Set(locations.map((loc) => loc.id))
     const existingLocationIds = new Set(currentMarkers.keys())
 
-    // Remove markers that are no longer in the locations list
     existingLocationIds.forEach((locationId) => {
       if (!newLocationIds.has(locationId)) {
         const marker = currentMarkers.get(locationId)
@@ -112,8 +89,6 @@ const LocationMarkers = ({
       }
     })
 
-    // When the render target changes (map ↔ panorama), move all existing
-    // markers to the new target.
     currentMarkers.forEach((marker) => {
       if (marker.getMap() !== mapTarget) {
         marker.setMap(mapTarget)
@@ -152,9 +127,6 @@ const LocationMarkers = ({
           optimized: locations.length > 100,
         })
 
-        // Use the ref so this listener always calls the latest onLocationClick,
-        // even after showStreetView (or any other dependency) changes in the
-        // parent without the marker being recreated.
         google.event.addListener(marker, 'click', (event) => {
           event.stop()
           onLocationClickRef.current?.(location)
@@ -164,7 +136,6 @@ const LocationMarkers = ({
       })
     }
 
-    // Check if the projection is already available; if not, wait for it.
     const overlay = new google.OverlayView()
     overlay.onAdd = () => void 0
     overlay.draw = () => void 0

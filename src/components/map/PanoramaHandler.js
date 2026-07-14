@@ -11,18 +11,11 @@ import throttle from '../../utils/throttle'
 import { useAppHistory } from '../../utils/useAppHistory'
 import { createSelectedPinMarker } from './createMarker'
 
-// 100 m expressed in degrees latitude (constant everywhere).
 const METRES_100_IN_LAT_DEG = 100 / 111_320
 
-// 100 m expressed in degrees longitude at a given latitude.
 const metres100InLngDeg = (lat) =>
   100 / (111_320 * Math.cos((lat * Math.PI) / 180))
 
-/**
- * Returns true when `center` is safely inside `bounds` with a 100 m inset,
- * meaning the existing fetched bounds are still large enough to cover all
- * locations within 100 m of the new panorama position.
- */
 const centerIsWithinSafeBounds = (center, bounds) => {
   if (!bounds) {
     return false
