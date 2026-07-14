@@ -37,29 +37,6 @@ const LocationMarkers = ({
     (state) => state.viewport.lastMapView?.center,
   )
 
-  const getMapTarget = () => {
-    if (panoramaReady && googleMap) {
-      return googleMap.getStreetView()
-    }
-    return googleMap
-  }
-
-  const shouldShowLabel = (location) => {
-    if (panoramaReady) {
-      if (!viewportCenter) {
-        return false
-      }
-      const dist = approxDistanceMetres(
-        viewportCenter.lat,
-        viewportCenter.lng,
-        location.lat,
-        location.lng,
-      )
-      return dist <= PANORAMA_LABEL_RADIUS_METRES
-    }
-    return showLabels
-  }
-
   useEffect(() => {
     if (!googleMap || !getGoogleMaps) {
       return
@@ -67,10 +44,28 @@ const LocationMarkers = ({
 
     const google = getGoogleMaps()
     const currentMarkers = markersRef.current
-    const mapTarget = getMapTarget()
+
+    const mapTarget =
+      panoramaReady && googleMap ? googleMap.getStreetView() : googleMap
 
     if (!mapTarget) {
       return
+    }
+
+    const shouldShowLabel = (location) => {
+      if (panoramaReady) {
+        if (!viewportCenter) {
+          return false
+        }
+        const dist = approxDistanceMetres(
+          viewportCenter.lat,
+          viewportCenter.lng,
+          location.lat,
+          location.lng,
+        )
+        return dist <= PANORAMA_LABEL_RADIUS_METRES
+      }
+      return showLabels
     }
 
     const newLocationIds = new Set(locations.map((loc) => loc.id))
@@ -179,8 +174,6 @@ const LocationMarkers = ({
     invertColors,
     panoramaReady,
     viewportCenter,
-    getMapTarget,
-    shouldShowLabel,
   ])
 
   useEffect(
