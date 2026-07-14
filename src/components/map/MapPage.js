@@ -348,9 +348,9 @@ const MapPage = ({ isDesktop }) => {
         dispatch(setFromSettings(true))
       }
       if (showStreetView) {
-        history.push(`/locations/${location.id}?pane=&tab=`)
-      } else {
         history.push(`/locations/${location.id}/panorama`)
+      } else {
+        history.push(`/locations/${location.id}?pane=&tab=`)
       }
     },
     [isDesktop, pathname, dispatch, history, showStreetView],
