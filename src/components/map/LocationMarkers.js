@@ -4,25 +4,9 @@ import { useSelector } from 'react-redux'
 import { MapType } from '../../constants/settings'
 import { createLocationMarker } from './createMarker'
 
-/**
- * Renders and syncs location markers onto any Google Maps map-like target
- * (a google.maps.Map or a google.maps.StreetViewPanorama).
- *
- * Props:
- *   locations       - array of location objects to render
- *   map             - the Google Maps map/panorama instance to attach markers to
- *   getGoogleMaps   - function returning the google.maps namespace
- *   onLocationClick - optional click handler
- *   showLabels      - whether to show labels
- *   selectedLocationId - optional; if provided, that location will also get a
- *                        selected-pin marker (used by PanoramaMarkers)
- *   extraMarkerFactory - optional fn(google, map, location) => marker, called
- *                        alongside the normal marker for a given location id
- *                        (used by PanoramaMarkers to add the selected pin)
- */
 const LocationMarkers = ({
   locations,
-  map,
+  googleMap,
   getGoogleMaps,
   onLocationClick,
   showLabels,
@@ -34,7 +18,7 @@ const LocationMarkers = ({
   const invertColors = mapType === MapType.Hybrid
 
   useEffect(() => {
-    if (!map || !getGoogleMaps) {
+    if (!googleMap || !getGoogleMaps) {
       return
     }
 
@@ -82,7 +66,7 @@ const LocationMarkers = ({
 
     const createNewMarkers = () => {
       locationsNeedingNewMarkers.forEach((location) => {
-        const marker = createLocationMarker(google, map, location, {
+        const marker = createLocationMarker(google, googleMap, location, {
           optimized: locations.length > 100,
         })
 
@@ -102,14 +86,14 @@ const LocationMarkers = ({
     overlay.onAdd = () => void 0
     overlay.draw = () => void 0
     overlay.onRemove = () => void 0
-    overlay.setMap(map)
+    overlay.setMap(googleMap)
 
     if (overlay.getProjection()) {
       overlay.setMap(null)
       createNewMarkers()
     } else {
       const listener = google.event.addListenerOnce(
-        map,
+        googleMap,
         'projection_changed',
         () => {
           overlay.setMap(null)
@@ -127,7 +111,7 @@ const LocationMarkers = ({
     })
   }, [
     locations,
-    map,
+    googleMap,
     getGoogleMaps,
     onLocationClick,
     typesAccess,
