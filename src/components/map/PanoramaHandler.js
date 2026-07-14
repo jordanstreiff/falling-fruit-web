@@ -145,6 +145,13 @@ const PanoramaHandler = () => {
     locationsRef.current = locations
   }, [locations])
 
+  // Keep a ref to the latest history so the position-changed callback can
+  // sync the URL without being a reactive dependency that re-triggers setup.
+  const historyRef = useRef(history)
+  useEffect(() => {
+    historyRef.current = history
+  }, [history])
+
   const connect = async () => {
     if (showStreetView && googleMap && googleMaps && location) {
       const instance = new PanoramaWithMarkers(googleMap, googleMaps, {
@@ -174,6 +181,7 @@ const PanoramaHandler = () => {
         dispatch(updateLastMapView(newView))
         dispatch(fetchLocations())
         dispatch(fetchFilterCounts())
+        historyRef.current.syncViewToBrowserUrl(newView)
       }, 1000)
 
       const { error } = await instance.initPanorama(throttledPositionUpdate)
@@ -225,6 +233,8 @@ const PanoramaHandler = () => {
     // user moves the panorama) must not re-initialise the panorama. The latest
     // locations are accessed via locationsRef inside the position-changed
     // callback instead.
+    // `history` is intentionally omitted: the latest history is accessed via
+    // historyRef inside the position-changed callback instead.
   ])
 
   return null
