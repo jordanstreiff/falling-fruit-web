@@ -3,7 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { useDispatch, useSelector } from 'react-redux'
 import { toast } from 'react-toastify'
 
+import { fetchFilterCounts } from '../../redux/filterSlice'
 import { addLocationWithoutPanorama } from '../../redux/miscSlice'
+import { fetchLocations } from '../../redux/viewChange'
+import { updateLastMapView } from '../../redux/viewportSlice'
+import throttle from '../../utils/throttle'
 import { useAppHistory } from '../../utils/useAppHistory'
 import { createLocationMarker, createSelectedPinMarker } from './createMarker'
 
@@ -20,6 +24,7 @@ class PanoramaWithMarkers {
     this.markers = []
     this.cancelled = false
     this.projectionListener = null
+    this.positionListener = null
   }
 
   createOverlays() {
@@ -38,7 +43,7 @@ class PanoramaWithMarkers {
     })
   }
 
-  async initPanorama() {
+  async initPanorama(onPositionChanged) {
     this.panorama = this.googleMap.getStreetView()
     this.panorama.setOptions({
       disableDefaultUI: true,
@@ -82,6 +87,14 @@ class PanoramaWithMarkers {
 
       this.createOverlays()
 
+      if (onPositionChanged) {
+        this.positionListener = this.googleMaps.event.addListener(
+          this.panorama,
+          'position_changed',
+          onPositionChanged,
+        )
+      }
+
       return {}
     } catch (error) {
       return { error }
@@ -93,6 +106,10 @@ class PanoramaWithMarkers {
     if (this.projectionListener) {
       this.googleMaps.event.removeListener(this.projectionListener)
       this.projectionListener = null
+    }
+    if (this.positionListener) {
+      this.googleMaps.event.removeListener(this.positionListener)
+      this.positionListener = null
     }
     if (this.panorama) {
       this.panorama.setVisible(false)
@@ -130,7 +147,28 @@ const PanoramaHandler = () => {
         selectedTypes,
       })
       panoramaWithMarkerRef.current = instance
-      const { error } = await instance.initPanorama()
+
+      const throttledPositionUpdate = throttle(() => {
+        const panorama = instance.panorama
+        if (!panorama) {
+          return
+        }
+        const pos = panorama.getPosition()
+        if (!pos) {
+          return
+        }
+        const newCenter = { lat: pos.lat(), lng: pos.lng() }
+        const zoom = googleMap.getZoom()
+        const bounds = googleMap.getBounds()?.toJSON()
+        const width = googleMap.getDiv().offsetWidth
+        const height = googleMap.getDiv().offsetHeight
+        const newView = { center: newCenter, zoom, bounds, width, height }
+        dispatch(updateLastMapView(newView))
+        dispatch(fetchLocations())
+        dispatch(fetchFilterCounts())
+      }, 1000)
+
+      const { error } = await instance.initPanorama(throttledPositionUpdate)
       // A newer connect()/disconnect() superseded us while awaiting; bail so we
       // don't toast or navigate for a panorama that is no longer current.
       if (panoramaWithMarkerRef.current !== instance) {
