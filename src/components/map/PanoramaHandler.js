@@ -33,17 +33,16 @@ class PanoramaWithMarkers {
   createOverlays() {
     const google = this.googleMaps
     this.locations.forEach((location) => {
-      const isSelected = location.id === this.selectedLocationId
-
       const marker = createLocationMarker(google, this.panorama, location)
       marker.setLabel(this.typesAccess, this.selectedTypes, false, true)
       this.markers.push(marker)
-
-      if (isSelected) {
-        const pin = createSelectedPinMarker(google, this.panorama, location)
-        this.markers.push(pin)
-      }
     })
+    const pin = createSelectedPinMarker(
+      google,
+      this.panorama,
+      this.centerLocation,
+    )
+    this.markers.push(pin)
   }
 
   async initPanorama(onPositionChanged) {
