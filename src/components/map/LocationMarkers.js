@@ -5,7 +5,7 @@ import { MapType } from '../../constants/settings'
 import { createLocationMarker } from './createMarker'
 
 // Only show labels for locations within this many metres of the panorama centre.
-const PANORAMA_LABEL_RADIUS_METRES = 20
+const PANORAMA_LABEL_RADIUS_METRES = 100
 
 /**
  * Approximate distance in metres between two lat/lng points using a simple

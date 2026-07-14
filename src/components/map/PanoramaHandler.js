@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { useDispatch, useSelector } from 'react-redux'
 import { toast } from 'react-toastify'
 
-import { fetchFilterCounts } from '../../redux/filterSlice'
 import { setPanoramaReady } from '../../redux/mapSlice'
 import { addLocationWithoutPanorama } from '../../redux/miscSlice'
 import { fetchLocations } from '../../redux/viewChange'
@@ -12,20 +11,6 @@ import throttle from '../../utils/throttle'
 import { useAppHistory } from '../../utils/useAppHistory'
 import { createSelectedPinMarker } from './createMarker'
 
-/**
- * PanoramaHandler
- *
- * Responsibilities:
- *  - Initialise / tear down the Google Street View panorama.
- *  - Place a selected-pin marker on the panorama at the current location.
- *  - Dispatch setPanoramaReady(true) once the panorama projection is available,
- *    so that other components (e.g. a marker layer) know they can safely attach
- *    overlays to it.
- *  - Keep the browser URL and Redux viewport in sync as the user moves through
- *    Street View.
- *  - Does NOT create or manage regular location markers (that is handled by
- *    LocationMarkers).
- */
 const PanoramaHandler = () => {
   const { t } = useTranslation()
   const dispatch = useDispatch()
@@ -171,10 +156,10 @@ const PanoramaHandler = () => {
       const width = googleMap.getDiv().offsetWidth
       const height = googleMap.getDiv().offsetHeight
       const newView = { center: newCenter, zoom, bounds, width, height }
+      console.log({ newView })
 
       dispatch(updateLastMapView(newView))
       dispatch(fetchLocations())
-      dispatch(fetchFilterCounts())
       historyRef.current.syncViewToBrowserUrl(newView)
     }, 1000)
 
