@@ -69,6 +69,10 @@ const PanoramaHandler = () => {
     showStreetViewRef.current = showStreetView
   }, [showStreetView])
 
+  // Track whether the panorama is already active so we can skip re-connecting
+  // when only the location changes.
+  const panoramaActiveRef = useRef(false)
+
   const removeSelectedPin = () => {
     if (selectedPinRef.current) {
       selectedPinRef.current.setMap(null)
@@ -94,6 +98,7 @@ const PanoramaHandler = () => {
       panorama.setVisible(false)
     }
 
+    panoramaActiveRef.current = false
     dispatch(setPanoramaReady(false))
   }
 
@@ -110,6 +115,24 @@ const PanoramaHandler = () => {
     }
 
     removeSelectedPin()
+  }
+
+  // Moves the selected pin to the new location without touching the panorama
+  // camera or re-fetching panorama data. Used when switching locations while
+  // already in street view.
+  const movePin = () => {
+    if (!googleMap || !googleMaps || !location) {
+      return
+    }
+
+    const panorama = googleMap.getStreetView()
+
+    removeSelectedPin()
+    selectedPinRef.current = createSelectedPinMarker(
+      googleMaps,
+      panorama,
+      location,
+    )
   }
 
   const connect = async () => {
@@ -188,6 +211,7 @@ const PanoramaHandler = () => {
       location,
     )
 
+    panoramaActiveRef.current = true
     dispatch(setPanoramaReady(true))
 
     const handlePositionChanged = throttle(() => {
@@ -241,7 +265,13 @@ const PanoramaHandler = () => {
 
   useEffect(() => {
     if (showStreetView) {
-      connect()
+      if (panoramaActiveRef.current) {
+        // Panorama is already open — just move the pin to the new location
+        // without re-fetching panorama data or repositioning the camera.
+        movePin()
+      } else {
+        connect()
+      }
     } else {
       disconnect()
     }
