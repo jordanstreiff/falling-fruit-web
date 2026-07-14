@@ -347,9 +347,13 @@ const MapPage = ({ isDesktop }) => {
       if (isDesktop && pathname.includes('/settings')) {
         dispatch(setFromSettings(true))
       }
-      history.push(`/locations/${location.id}?pane=&tab=`)
+      if (showStreetView) {
+        history.push(`/locations/${location.id}?pane=&tab=`)
+      } else {
+        history.push(`/locations/${location.id}/panorama`)
+      }
     },
-    [isDesktop, pathname, dispatch, history],
+    [isDesktop, pathname, dispatch, history, showStreetView],
   )
 
   useEffect(() => {
