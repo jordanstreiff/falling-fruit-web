@@ -67,6 +67,12 @@ const mapSlice = createSlice({
     clusters: [],
     googleMap: null,
     getGoogleMaps: null,
+    /**
+     * True once the Street View panorama has initialised and its projection is
+     * available. Other components (e.g. a panorama marker layer) should wait
+     * for this flag before attempting to attach overlays to the panorama.
+     */
+    panoramaReady: false,
   },
   reducers: {
     setGoogle: (state, action) => {
@@ -77,6 +83,7 @@ const mapSlice = createSlice({
       state.initialView = null
       state.googleMap = null
       state.getGoogleMaps = null
+      state.panoramaReady = false
     },
     setInitialView: (state, action) => {
       state.initialView = action.payload
@@ -84,6 +91,14 @@ const mapSlice = createSlice({
       const newUrl = currentPathWithView(state.initialView)
 
       window.history.pushState({}, '', newUrl)
+    },
+    /**
+     * Set by PanoramaHandlerNew:
+     *  - true  → panorama is visible and its projection is ready
+     *  - false → panorama has been torn down
+     */
+    setPanoramaReady: (state, action) => {
+      state.panoramaReady = action.payload
     },
   },
   extraReducers: {
@@ -196,6 +211,7 @@ const mapSlice = createSlice({
   },
 })
 
-export const { disconnectMap, setGoogle, setInitialView } = mapSlice.actions
+export const { disconnectMap, setGoogle, setInitialView, setPanoramaReady } =
+  mapSlice.actions
 
 export default mapSlice.reducer
