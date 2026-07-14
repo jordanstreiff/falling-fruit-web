@@ -179,6 +179,8 @@ const LocationMarkers = ({
     invertColors,
     panoramaReady,
     viewportCenter,
+    getMapTarget,
+    shouldShowLabel,
   ])
 
   useEffect(
