@@ -11,6 +11,33 @@ import throttle from '../../utils/throttle'
 import { useAppHistory } from '../../utils/useAppHistory'
 import { createSelectedPinMarker } from './createMarker'
 
+// 100 m expressed in degrees latitude (constant everywhere).
+const METRES_100_IN_LAT_DEG = 100 / 111_320
+
+// 100 m expressed in degrees longitude at a given latitude.
+const metres100InLngDeg = (lat) =>
+  100 / (111_320 * Math.cos((lat * Math.PI) / 180))
+
+/**
+ * Returns true when `center` is safely inside `bounds` with a 100 m inset,
+ * meaning the existing fetched bounds are still large enough to cover all
+ * locations within 100 m of the new panorama position.
+ */
+const centerIsWithinSafeBounds = (center, bounds) => {
+  if (!bounds) {
+    return false
+  }
+  const latMargin = METRES_100_IN_LAT_DEG
+  const lngMargin = metres100InLngDeg(center.lat)
+
+  return (
+    center.lat >= bounds.south + latMargin &&
+    center.lat <= bounds.north - latMargin &&
+    center.lng >= bounds.west + lngMargin &&
+    center.lng <= bounds.east - lngMargin
+  )
+}
+
 const PanoramaHandler = () => {
   const { t } = useTranslation()
   const dispatch = useDispatch()
@@ -37,6 +64,10 @@ const PanoramaHandler = () => {
   // Incremented each time we start a new connect() so stale async callbacks
   // can detect they've been superseded.
   const connectIdRef = useRef(0)
+
+  // Bounds used on the most recent fetchLocations call. Used to decide whether
+  // a new panorama position still falls within already-fetched data.
+  const lastFetchedBoundsRef = useRef(null)
 
   const removeSelectedPin = () => {
     if (selectedPinRef.current) {
@@ -74,6 +105,9 @@ const PanoramaHandler = () => {
     // Stamp this attempt so we can detect if it's been superseded.
     connectIdRef.current += 1
     const myConnectId = connectIdRef.current
+
+    // Reset the last-fetched bounds whenever we start a fresh connection.
+    lastFetchedBoundsRef.current = null
 
     const panorama = googleMap.getStreetView()
     panorama.setOptions({
@@ -149,6 +183,8 @@ const PanoramaHandler = () => {
       const newCenter = { lat: pos.lat(), lng: pos.lng() }
       const zoom = googleMap.getZoom()
 
+      // Always compute fresh bounds from the current map viewport so that
+      // updateLastMapView (used for marker label filtering) stays accurate.
       const mapBounds = googleMap.getBounds()
       let bounds
       if (mapBounds) {
@@ -168,9 +204,17 @@ const PanoramaHandler = () => {
       const height = googleMap.getDiv().offsetHeight
       const newView = { center: newCenter, zoom, bounds, width, height }
 
+      // Always update the viewport so marker labels react to the new position.
       dispatch(updateLastMapView(newView))
-      dispatch(fetchLocations())
       historyRef.current.syncViewToBrowserUrl(newView)
+
+      // Only re-fetch locations when the new position is no longer safely
+      // covered by the bounds used on the previous fetch (i.e. the existing
+      // data may be missing locations within 100 m of the new position).
+      if (!centerIsWithinSafeBounds(newCenter, lastFetchedBoundsRef.current)) {
+        lastFetchedBoundsRef.current = bounds ?? null
+        dispatch(fetchLocations())
+      }
     }, 1000)
 
     positionListenerRef.current = googleMaps.event.addListener(
