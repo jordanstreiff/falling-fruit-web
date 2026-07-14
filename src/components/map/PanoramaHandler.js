@@ -152,7 +152,25 @@ const PanoramaHandler = () => {
       }
       const newCenter = { lat: pos.lat(), lng: pos.lng() }
       const zoom = googleMap.getZoom()
-      const bounds = googleMap.getBounds()?.toJSON()
+
+      // Recalculate bounds centered on the panorama's current position.
+      // We derive the half-spans from the map's current bounds so the
+      // viewport size is preserved, but re-center them on the pano position.
+      const mapBounds = googleMap.getBounds()
+      let bounds
+      if (mapBounds) {
+        const ne = mapBounds.getNorthEast()
+        const sw = mapBounds.getSouthWest()
+        const latSpan = (ne.lat() - sw.lat()) / 2
+        const lngSpan = (ne.lng() - sw.lng()) / 2
+        bounds = {
+          north: newCenter.lat + latSpan,
+          south: newCenter.lat - latSpan,
+          east: newCenter.lng + lngSpan,
+          west: newCenter.lng - lngSpan,
+        }
+      }
+
       const width = googleMap.getDiv().offsetWidth
       const height = googleMap.getDiv().offsetHeight
       const newView = { center: newCenter, zoom, bounds, width, height }
