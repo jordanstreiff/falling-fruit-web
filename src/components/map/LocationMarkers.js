@@ -27,7 +27,6 @@ const LocationMarkers = ({
   getGoogleMaps,
   onLocationClick,
   showLabels,
-  panoramaCenter,
 }) => {
   const markersRef = useRef(new Map())
   const typesAccess = useSelector((state) => state.type.typesAccess)
@@ -35,6 +34,13 @@ const LocationMarkers = ({
   const { mapType } = useSelector((state) => state.settings)
   const invertColors = mapType === MapType.Hybrid
   const panoramaReady = useSelector((state) => state.map.panoramaReady)
+
+  // When Street View is active, PanoramaHandler dispatches updateLastMapView
+  // as the user moves through the panorama, so the viewport center always
+  // reflects the current panorama position.
+  const viewportCenter = useSelector(
+    (state) => state.viewport.lastMapView?.center,
+  )
 
   // Determine the current render target: panorama when Street View is active,
   // otherwise the regular map.
@@ -50,13 +56,13 @@ const LocationMarkers = ({
    * the panorama-radius filter when Street View is active.
    */
   const shouldShowLabel = (location) => {
-    if (!showLabels && !panoramaReady) {
-      return false
-    }
-    if (panoramaReady && panoramaCenter) {
+    if (panoramaReady) {
+      if (!viewportCenter) {
+        return false
+      }
       const dist = approxDistanceMetres(
-        panoramaCenter.lat,
-        panoramaCenter.lng,
+        viewportCenter.lat,
+        viewportCenter.lng,
         location.lat,
         location.lng,
       )
@@ -190,7 +196,7 @@ const LocationMarkers = ({
     showLabels,
     invertColors,
     panoramaReady,
-    panoramaCenter,
+    viewportCenter,
   ])
 
   useEffect(
