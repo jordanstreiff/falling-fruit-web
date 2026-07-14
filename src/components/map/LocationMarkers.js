@@ -16,6 +16,16 @@ const LocationMarkers = ({
   const { types: selectedTypes } = useSelector((state) => state.filter)
   const { mapType } = useSelector((state) => state.settings)
   const invertColors = mapType === MapType.Hybrid
+  const panoramaReady = useSelector((state) => state.map.panoramaReady)
+
+  // Determine the current render target: panorama when Street View is active,
+  // otherwise the regular map.
+  const getMapTarget = () => {
+    if (panoramaReady && googleMap) {
+      return googleMap.getStreetView()
+    }
+    return googleMap
+  }
 
   useEffect(() => {
     if (!googleMap || !getGoogleMaps) {
@@ -24,10 +34,16 @@ const LocationMarkers = ({
 
     const google = getGoogleMaps()
     const currentMarkers = markersRef.current
+    const mapTarget = getMapTarget()
+
+    if (!mapTarget) {
+      return
+    }
 
     const newLocationIds = new Set(locations.map((loc) => loc.id))
     const existingLocationIds = new Set(currentMarkers.keys())
 
+    // Remove markers that are no longer in the locations list
     existingLocationIds.forEach((locationId) => {
       if (!newLocationIds.has(locationId)) {
         const marker = currentMarkers.get(locationId)
@@ -37,6 +53,17 @@ const LocationMarkers = ({
           marker.setMap(null)
           google.event.clearInstanceListeners(marker)
           currentMarkers.delete(locationId)
+        }
+      }
+    })
+
+    // When the render target changes (map ↔ panorama), move all existing
+    // markers to the new target.
+    currentMarkers.forEach((marker) => {
+      if (marker.getMap() !== mapTarget) {
+        marker.setMap(mapTarget)
+        if (marker._label) {
+          marker._label.setMap(mapTarget)
         }
       }
     })
@@ -66,7 +93,7 @@ const LocationMarkers = ({
 
     const createNewMarkers = () => {
       locationsNeedingNewMarkers.forEach((location) => {
-        const marker = createLocationMarker(google, googleMap, location, {
+        const marker = createLocationMarker(google, mapTarget, location, {
           optimized: locations.length > 100,
         })
 
@@ -86,15 +113,18 @@ const LocationMarkers = ({
     overlay.onAdd = () => void 0
     overlay.draw = () => void 0
     overlay.onRemove = () => void 0
-    overlay.setMap(googleMap)
+    overlay.setMap(mapTarget)
 
     if (overlay.getProjection()) {
       overlay.setMap(null)
       createNewMarkers()
     } else {
+      const eventName = panoramaReady
+        ? 'projection_changed'
+        : 'projection_changed'
       const listener = google.event.addListenerOnce(
-        googleMap,
-        'projection_changed',
+        mapTarget,
+        eventName,
         () => {
           overlay.setMap(null)
           createNewMarkers()
@@ -118,6 +148,7 @@ const LocationMarkers = ({
     selectedTypes,
     showLabels,
     invertColors,
+    panoramaReady,
   ])
 
   useEffect(
