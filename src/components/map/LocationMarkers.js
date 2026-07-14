@@ -35,6 +35,17 @@ const LocationMarkers = ({
   const invertColors = mapType === MapType.Hybrid
   const panoramaReady = useSelector((state) => state.map.panoramaReady)
 
+  // Always up-to-date reference to the click handler so that marker listeners
+  // registered at creation time don't capture a stale closure. This is the key
+  // fix: when showStreetView changes in MapPage the parent passes a new
+  // onLocationClick, but existing Google Maps listeners would otherwise keep
+  // the old one. By indirecting through a ref the listener always calls the
+  // current handler.
+  const onLocationClickRef = useRef(onLocationClick)
+  useEffect(() => {
+    onLocationClickRef.current = onLocationClick
+  }, [onLocationClick])
+
   // When Street View is active, PanoramaHandler dispatches updateLastMapView
   // as the user moves through the panorama, so the viewport center always
   // reflects the current panorama position.
@@ -141,12 +152,13 @@ const LocationMarkers = ({
           optimized: locations.length > 100,
         })
 
-        if (onLocationClick) {
-          google.event.addListener(marker, 'click', (event) => {
-            event.stop()
-            onLocationClick(location)
-          })
-        }
+        // Use the ref so this listener always calls the latest onLocationClick,
+        // even after showStreetView (or any other dependency) changes in the
+        // parent without the marker being recreated.
+        google.event.addListener(marker, 'click', (event) => {
+          event.stop()
+          onLocationClickRef.current?.(location)
+        })
 
         currentMarkers.set(location.id, marker)
       })
@@ -190,7 +202,6 @@ const LocationMarkers = ({
     locations,
     googleMap,
     getGoogleMaps,
-    onLocationClick,
     typesAccess,
     selectedTypes,
     showLabels,
