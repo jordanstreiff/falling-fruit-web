@@ -4,254 +4,180 @@ import { useDispatch, useSelector } from 'react-redux'
 import { toast } from 'react-toastify'
 
 import { fetchFilterCounts } from '../../redux/filterSlice'
+import { setPanoramaReady } from '../../redux/mapSlice'
 import { addLocationWithoutPanorama } from '../../redux/miscSlice'
 import { fetchLocations } from '../../redux/viewChange'
 import { updateLastMapView } from '../../redux/viewportSlice'
 import throttle from '../../utils/throttle'
 import { useAppHistory } from '../../utils/useAppHistory'
-import { createLocationMarker, createSelectedPinMarker } from './createMarker'
 
-// Only show labels for locations within this many metres of the panorama centre.
-const PANORAMA_LABEL_RADIUS_METRES = 100
-
-class PanoramaWithMarkers {
-  constructor(googleMap, googleMaps, options) {
-    this.googleMap = googleMap
-    this.googleMaps = googleMaps
-    this.centerLocation = options.centerLocation
-    this.locations = options.locations
-    this.selectedLocationId = options.selectedLocationId
-    this.typesAccess = options.typesAccess
-    this.selectedTypes = options.selectedTypes
-    this.panorama = null
-    this.markers = []
-    this.cancelled = false
-    this.projectionListener = null
-    this.positionListener = null
-  }
-
-  createOverlays() {
-    const google = this.googleMaps
-    this.locations.forEach((location) => {
-      const marker = createLocationMarker(google, this.panorama, location)
-      marker.setLabel(this.typesAccess, this.selectedTypes, false, true)
-      this.markers.push(marker)
-    })
-    const pin = createSelectedPinMarker(
-      google,
-      this.panorama,
-      this.centerLocation,
-    )
-    this.markers.push(pin)
-  }
-
-  async initPanorama(onPositionChanged) {
-    this.panorama = this.googleMap.getStreetView()
-    this.panorama.setOptions({
-      disableDefaultUI: true,
-      enableCloseButton: false,
-    })
-
-    const panoClient = new this.googleMaps.StreetViewService()
-    try {
-      const panoData = await panoClient.getPanorama({
-        location: this.centerLocation,
-        radius: 50,
-      })
-
-      // disconnect() may have run while we awaited getPanorama (a newer
-      // panorama superseded us). Bail before touching the shared panorama or
-      // creating overlays that nothing would clean up.
-      if (this.cancelled) {
-        return {}
-      }
-
-      const panoLocation = panoData.data.location.latLng
-      const heading = this.googleMaps.geometry.spherical.computeHeading(
-        panoLocation,
-        this.centerLocation,
-      )
-      this.panorama.setPosition(panoLocation)
-      this.panorama.setPov({ heading, pitch: 0 })
-      this.panorama.setVisible(true)
-
-      await new Promise((resolve) => {
-        this.projectionListener = this.googleMaps.event.addListenerOnce(
-          this.panorama,
-          'projection_changed',
-          resolve,
-        )
-      })
-
-      if (this.cancelled) {
-        return {}
-      }
-
-      this.createOverlays()
-
-      if (onPositionChanged) {
-        this.positionListener = this.googleMaps.event.addListener(
-          this.panorama,
-          'position_changed',
-          onPositionChanged,
-        )
-      }
-
-      return {}
-    } catch (error) {
-      return { error }
-    }
-  }
-
-  disconnect() {
-    this.cancelled = true
-    if (this.projectionListener) {
-      this.googleMaps.event.removeListener(this.projectionListener)
-      this.projectionListener = null
-    }
-    if (this.positionListener) {
-      this.googleMaps.event.removeListener(this.positionListener)
-      this.positionListener = null
-    }
-    if (this.panorama) {
-      this.panorama.setVisible(false)
-    }
-    this.markers.forEach((marker) => {
-      marker.removeLabel?.()
-      marker.setMap(null)
-    })
-    this.markers = []
-  }
-}
-
-const PanoramaHandler = () => {
+/**
+ * PanoramaHandlerNew
+ *
+ * Responsibilities:
+ *  - Initialise / tear down the Google Street View panorama.
+ *  - Dispatch setPanoramaReady(true) once the panorama projection is available,
+ *    so that other components (e.g. a marker layer) know they can safely attach
+ *    overlays to it.
+ *  - Keep the browser URL and Redux viewport in sync as the user moves through
+ *    Street View.
+ *  - Does NOT create or manage any map/panorama markers.
+ */
+const PanoramaHandlerNew = () => {
   const { t } = useTranslation()
-  const { googleMap, getGoogleMaps, locations } = useSelector(
-    (state) => state.map,
-  )
+  const dispatch = useDispatch()
+  const history = useAppHistory()
+
+  const { googleMap, getGoogleMaps } = useSelector((state) => state.map)
   const googleMaps = getGoogleMaps ? getGoogleMaps() : null
+
   const { location, streetViewOpen: showStreetView } = useSelector(
     (state) => state.location,
   )
-  const typesAccess = useSelector((state) => state.type.typesAccess)
-  const { types: selectedTypes } = useSelector((state) => state.filter)
-  const history = useAppHistory()
-  const dispatch = useDispatch()
-  const panoramaWithMarkerRef = useRef(null)
 
-  // Keep a ref to the latest locations so the position-changed callback can
-  // read them without being a reactive dependency that would re-trigger the
-  // panorama setup effect.
-  const locationsRef = useRef(locations)
-  useEffect(() => {
-    locationsRef.current = locations
-  }, [locations])
-
-  // Keep a ref to the latest history so the position-changed callback can
-  // sync the URL without being a reactive dependency that re-triggers setup.
+  // Keep a stable ref to history so the position-changed callback never needs
+  // to be a reactive dependency that would re-trigger panorama setup.
   const historyRef = useRef(history)
   useEffect(() => {
     historyRef.current = history
   }, [history])
 
-  const connect = async () => {
-    if (showStreetView && googleMap && googleMaps && location) {
-      // Filter locations to only those within the label radius of the selected
-      // location, so the panorama isn't cluttered with labels for distant spots.
-      const centerLatLng = new googleMaps.LatLng(location.lat, location.lng)
-      const nearbyLocations = locations.filter((loc) => {
-        const locLatLng = new googleMaps.LatLng(loc.lat, loc.lng)
-        const distance = googleMaps.geometry.spherical.computeDistanceBetween(
-          centerLatLng,
-          locLatLng,
-        )
-        return distance <= PANORAMA_LABEL_RADIUS_METRES
-      })
-
-      const instance = new PanoramaWithMarkers(googleMap, googleMaps, {
-        centerLocation: location,
-        locations: nearbyLocations,
-        selectedLocationId: location.id,
-        typesAccess,
-        selectedTypes,
-      })
-      panoramaWithMarkerRef.current = instance
-
-      const throttledPositionUpdate = throttle(() => {
-        const panorama = instance.panorama
-        if (!panorama) {
-          return
-        }
-        const pos = panorama.getPosition()
-        if (!pos) {
-          return
-        }
-        const newCenter = { lat: pos.lat(), lng: pos.lng() }
-        const zoom = googleMap.getZoom()
-        const bounds = googleMap.getBounds()?.toJSON()
-        const width = googleMap.getDiv().offsetWidth
-        const height = googleMap.getDiv().offsetHeight
-        const newView = { center: newCenter, zoom, bounds, width, height }
-        dispatch(updateLastMapView(newView))
-        dispatch(fetchLocations())
-        dispatch(fetchFilterCounts())
-        historyRef.current.syncViewToBrowserUrl(newView)
-      }, 1000)
-
-      const { error } = await instance.initPanorama(throttledPositionUpdate)
-      // A newer connect()/disconnect() superseded us while awaiting; bail so we
-      // don't toast or navigate for a panorama that is no longer current.
-      if (panoramaWithMarkerRef.current !== instance) {
-        return
-      }
-      if (error) {
-        toast.error(
-          t('error_message.api.street_view_unavailable', { id: location.id }),
-        )
-        dispatch(addLocationWithoutPanorama(location.id))
-        history.push(`/locations/${location.id}`)
-      }
-    }
-  }
+  // Refs used to clean up listeners and guard against stale async callbacks.
+  const projectionListenerRef = useRef(null)
+  const positionListenerRef = useRef(null)
+  // Incremented each time we start a new connect() so stale async callbacks
+  // can detect they've been superseded.
+  const connectIdRef = useRef(0)
 
   const disconnect = () => {
-    if (panoramaWithMarkerRef.current) {
-      panoramaWithMarkerRef.current.disconnect()
-      panoramaWithMarkerRef.current = null
+    // Remove listeners before hiding the panorama.
+    if (projectionListenerRef.current && googleMaps) {
+      googleMaps.event.removeListener(projectionListenerRef.current)
+      projectionListenerRef.current = null
     }
+    if (positionListenerRef.current && googleMaps) {
+      googleMaps.event.removeListener(positionListenerRef.current)
+      positionListenerRef.current = null
+    }
+
+    if (googleMap) {
+      const panorama = googleMap.getStreetView()
+      panorama.setVisible(false)
+    }
+
+    dispatch(setPanoramaReady(false))
+  }
+
+  const connect = async () => {
+    if (!showStreetView || !googleMap || !googleMaps || !location) {
+      return
+    }
+
+    // Stamp this attempt so we can detect if it's been superseded.
+    connectIdRef.current += 1
+    const myConnectId = connectIdRef.current
+
+    const panorama = googleMap.getStreetView()
+    panorama.setOptions({
+      disableDefaultUI: true,
+      enableCloseButton: false,
+    })
+
+    const panoClient = new googleMaps.StreetViewService()
+
+    let panoData
+    try {
+      panoData = await panoClient.getPanorama({
+        location: { lat: location.lat, lng: location.lng },
+        radius: 50,
+      })
+    } catch (error) {
+      // Bail if a newer connect/disconnect superseded us.
+      if (connectIdRef.current !== myConnectId) {
+        return
+      }
+      toast.error(
+        t('error_message.api.street_view_unavailable', { id: location.id }),
+      )
+      dispatch(addLocationWithoutPanorama(location.id))
+      history.push(`/locations/${location.id}`)
+      return
+    }
+
+    // Bail if superseded while awaiting the service call.
+    if (connectIdRef.current !== myConnectId) {
+      return
+    }
+
+    const centerLatLng = new googleMaps.LatLng(location.lat, location.lng)
+    const panoLatLng = panoData.data.location.latLng
+    const heading = googleMaps.geometry.spherical.computeHeading(
+      panoLatLng,
+      centerLatLng,
+    )
+
+    panorama.setPosition(panoLatLng)
+    panorama.setPov({ heading, pitch: 0 })
+    panorama.setVisible(true)
+
+    // Wait for the projection to become available before signalling readiness.
+    await new Promise((resolve) => {
+      projectionListenerRef.current = googleMaps.event.addListenerOnce(
+        panorama,
+        'projection_changed',
+        resolve,
+      )
+    })
+
+    // Bail if superseded while awaiting projection.
+    if (connectIdRef.current !== myConnectId) {
+      return
+    }
+
+    // Signal to the rest of the app that the panorama is ready.
+    dispatch(setPanoramaReady(true))
+
+    // Throttled handler: keep URL and Redux viewport in sync as the user
+    // navigates through Street View.
+    const handlePositionChanged = throttle(() => {
+      const pos = panorama.getPosition()
+      if (!pos) {
+        return
+      }
+      const newCenter = { lat: pos.lat(), lng: pos.lng() }
+      const zoom = googleMap.getZoom()
+      const bounds = googleMap.getBounds()?.toJSON()
+      const width = googleMap.getDiv().offsetWidth
+      const height = googleMap.getDiv().offsetHeight
+      const newView = { center: newCenter, zoom, bounds, width, height }
+
+      dispatch(updateLastMapView(newView))
+      dispatch(fetchLocations())
+      dispatch(fetchFilterCounts())
+      historyRef.current.syncViewToBrowserUrl(newView)
+    }, 1000)
+
+    positionListenerRef.current = googleMaps.event.addListener(
+      panorama,
+      'position_changed',
+      handlePositionChanged,
+    )
   }
 
   useEffect(() => {
-    const handleConnection = async () => {
-      if (showStreetView) {
-        await connect()
-      } else {
-        disconnect()
-      }
+    if (showStreetView) {
+      connect()
+    } else {
+      disconnect()
     }
-
-    handleConnection()
 
     return () => {
       disconnect()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    showStreetView,
-    googleMap,
-    googleMaps,
-    location,
-    typesAccess,
-    selectedTypes,
-    // `locations` is intentionally omitted: updating locations (e.g. after the
-    // user moves the panorama) must not re-initialise the panorama. The latest
-    // locations are accessed via locationsRef inside the position-changed
-    // callback instead.
-    // `history` is intentionally omitted: the latest history is accessed via
-    // historyRef inside the position-changed callback instead.
-  ])
+  }, [showStreetView, googleMap, googleMaps, location])
 
   return null
 }
 
-export default PanoramaHandler
+export default PanoramaHandlerNew
