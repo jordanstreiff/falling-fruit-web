@@ -8,7 +8,7 @@ import styled from 'styled-components/macro'
 import { VISIBLE_CLUSTER_ZOOM_LIMIT } from '../../constants/map'
 import { LabelVisibility, MapType, OverlayType } from '../../constants/settings'
 import { fetchFilterCounts } from '../../redux/filterSlice'
-import { setFromSettings, updatePosition } from '../../redux/locationSlice'
+import { setFromSettings } from '../../redux/locationSlice'
 import { disconnectMap, setGoogle } from '../../redux/mapSlice'
 import { fetchLocations } from '../../redux/viewChange'
 import { updateLastMapView } from '../../redux/viewportSlice'
@@ -28,7 +28,6 @@ import PanoramaHandler from './PanoramaHandler'
 import PinMarkers from './PinMarkers'
 import {
   AddLocationCentralUnmovablePin,
-  DraggableMapPin,
   EditLocationCentralUnmovablePin,
 } from './Pins'
 import Place from './Place'
@@ -199,7 +198,6 @@ const MapPage = ({ isDesktop }) => {
   const idleListenerRef = useRef(null)
   const mapClickListenerRef = useRef(null)
 
-  const [draggedPosition, setDraggedPosition] = useState(null)
   const [shareOpen, setShareOpen] = useState(false)
 
   const {
@@ -219,7 +217,6 @@ const MapPage = ({ isDesktop }) => {
   const { pathname, search } = useLocation()
   const {
     locationId,
-    position,
     isBeingEdited: isEditingLocation,
     location: selectedLocationRedux,
     isLoading: locationIsLoading,
@@ -310,10 +307,6 @@ const MapPage = ({ isDesktop }) => {
     LabelVisibility.shouldShowLabels(labelVisibility, currentZoom)
 
   const isEmbed = useIsEmbed()
-
-  useEffect(() => {
-    setDraggedPosition(isDesktop ? position : null)
-  }, [position, isDesktop])
 
   const handleClusterClick = (cluster) => {
     if (cluster.count === 1) {
@@ -456,7 +449,6 @@ const MapPage = ({ isDesktop }) => {
           selectedLocation={selectedLocation}
           isEditing={isEditingLocation}
           isAdding={isAddingLocation}
-          draggablePosition={draggedPosition}
           isDesktop={isDesktop}
         />
       )}
@@ -576,18 +568,6 @@ const MapPage = ({ isDesktop }) => {
             onLocationClick={handleLocationClick}
             showLabels={showLabels}
           />
-          {(isEditingLocation || isAddingLocation) && draggedPosition && (
-            <DraggableMapPin
-              lat={draggedPosition.lat}
-              lng={draggedPosition.lng}
-              // confusingly it doesn't work from inside the component
-              $geoService={getGoogleMaps && getGoogleMaps().Geocoder}
-              onChange={setDraggedPosition}
-              onDragEnd={(newPosition) => {
-                dispatch(updatePosition(newPosition))
-              }}
-            />
-          )}
         </GoogleMapWrapper>
       )}
     </>

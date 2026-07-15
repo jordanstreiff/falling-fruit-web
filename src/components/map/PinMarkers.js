@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react'
-import { useDispatch } from 'react-redux'
+import { useEffect, useRef, useState } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
 
 import { updatePosition } from '../../redux/locationSlice'
-import { createDraggablePin, createSelectedPin } from './createPin'
+import { createDraggablePin, createSelectedPin } from './createPinMarker'
 
 /**
  * PinMarkers manages the selected-location pin and the draggable editing pin
@@ -22,7 +22,6 @@ import { createDraggablePin, createSelectedPin } from './createPin'
  *   selectedLocation - { lat, lng, id, ... } or null
  *   isEditing       - bool: location is being edited
  *   isAdding        - bool: location is being added
- *   draggablePosition - { lat, lng } or null (desktop drag pin position)
  *   isDesktop       - bool
  */
 const PinMarkers = ({
@@ -31,10 +30,19 @@ const PinMarkers = ({
   selectedLocation,
   isEditing,
   isAdding,
-  draggablePosition,
   isDesktop,
 }) => {
   const dispatch = useDispatch()
+
+  const position = useSelector((state) => state.location.position)
+
+  const [draggablePosition, setDraggablePosition] = useState(
+    isDesktop ? position : null,
+  )
+
+  useEffect(() => {
+    setDraggablePosition(isDesktop ? position : null)
+  }, [position, isDesktop])
 
   const selectedPinRef = useRef(null)
   const draggablePinRef = useRef(null)

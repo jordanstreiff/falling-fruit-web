@@ -160,7 +160,7 @@ const getMarkerIcon = (google, isSaved) => ({
   scaledSize: new google.Size(16, 16),
 })
 
-export const createLocationMarker = (
+export const createLocationDotMarker = (
   google,
   mapOrPanorama,
   location,
@@ -311,15 +311,3 @@ export const createLocationMarker = (
 
   return marker
 }
-
-export const createSelectedPinMarker = (google, mapOrPanorama, location) =>
-  new google.Marker({
-    position: { lat: location.lat, lng: location.lng },
-    map: mapOrPanorama,
-    icon: {
-      url: '/selected_location_pin.svg',
-      scaledSize: new google.Size(48, 48),
-      anchor: new google.Point(24, 44),
-    },
-    zIndex: Z_INDEX.SAVED + 1,
-  })

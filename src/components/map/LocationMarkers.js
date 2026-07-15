@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useSelector } from 'react-redux'
 
 import { MapType } from '../../constants/settings'
-import { createLocationMarker } from './createMarker'
+import { createLocationDotMarker } from './createDotMarker'
 
 const PANORAMA_LABEL_RADIUS_METRES = 100
 const approxDistanceMetres = (lat1, lng1, lat2, lng2) => {
@@ -118,7 +118,7 @@ const LocationMarkers = ({
 
     const createNewMarkers = () => {
       locationsNeedingNewMarkers.forEach((location) => {
-        const marker = createLocationMarker(google, mapTarget, location, {
+        const marker = createLocationDotMarker(google, mapTarget, location, {
           optimized: locations.length > 100,
         })
 
