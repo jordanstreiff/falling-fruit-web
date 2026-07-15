@@ -26,6 +26,8 @@ const DisabledIconBesideText = styled(IconBesideText)`
  */
 const StreetViewLink = ({ lat, lng, isDisabled }) => {
   const googleMap = useSelector((state) => state.map.googleMap)
+  const getGoogleMaps = useSelector((state) => state.map.getGoogleMaps)
+  const googleMaps = getGoogleMaps ? getGoogleMaps() : null
 
   const getPanorama = () => googleMap?.getStreetView?.() ?? null
 
@@ -41,16 +43,39 @@ const StreetViewLink = ({ lat, lng, isDisabled }) => {
     }
   })()
 
-  const handleOpen = (event) => {
+  const handleOpen = async (event) => {
     event.stopPropagation()
     if (isDisabled) {
       return
     }
     const panorama = getPanorama()
-    if (!panorama) {
+    if (!panorama || !googleMaps) {
       return
     }
-    panorama.setPosition({ lat, lng })
+
+    const panoClient = new googleMaps.StreetViewService()
+    let panoData
+    try {
+      panoData = await panoClient.getPanorama({
+        location: { lat, lng },
+        radius: 50,
+      })
+    } catch {
+      // Fall back to just setting position without heading if no panorama found
+      panorama.setPosition({ lat, lng })
+      panorama.setVisible(true)
+      return
+    }
+
+    const centerLatLng = new googleMaps.LatLng(lat, lng)
+    const panoLatLng = panoData.data.location.latLng
+    const heading = googleMaps.geometry.spherical.computeHeading(
+      panoLatLng,
+      centerLatLng,
+    )
+
+    panorama.setPosition(panoLatLng)
+    panorama.setPov({ heading, pitch: 0 })
     panorama.setVisible(true)
   }
 
