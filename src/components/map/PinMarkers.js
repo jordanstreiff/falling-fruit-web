@@ -11,8 +11,7 @@ import { createDraggablePin, createSelectedPin } from './createPin'
  * - Selected pin: shown whenever a location is selected (viewing or editing).
  *   Changes appearance based on editing state.
  * - Draggable pin: shown on desktop when adding or editing a location.
- *   Fires redux updatePosition on drag end, and also calls the optional
- *   onChange prop continuously during drag (for live position feedback).
+ *   Fires redux updatePosition on drag end only.
  *
  * The central immovable pin (mobile add/edit) and the tooltip remain as
  * overlay components and are NOT managed here.
@@ -39,6 +38,7 @@ const PinMarkers = ({
 
   const selectedPinRef = useRef(null)
   const draggablePinRef = useRef(null)
+  const isDraggingRef = useRef(false)
 
   // ── Selected pin ──────────────────────────────────────────────────────────
   useEffect(() => {
@@ -114,25 +114,30 @@ const PinMarkers = ({
         { lat: draggablePosition.lat, lng: draggablePosition.lng },
         {
           isAdding,
-          onDrag: (newPosition) => {
-            // Dispatch live position updates so the form fields stay in sync
-            dispatch(updatePosition(newPosition))
+          onDragStart: () => {
+            isDraggingRef.current = true
           },
           onDragEnd: (newPosition) => {
+            isDraggingRef.current = false
             dispatch(updatePosition(newPosition))
           },
         },
       )
     } else {
-      // Update position if it changed externally (e.g. form field edit)
-      const current = draggablePinRef.current.getPosition()
-      const latChanged = Math.abs(current.lat() - draggablePosition.lat) > 1e-9
-      const lngChanged = Math.abs(current.lng() - draggablePosition.lng) > 1e-9
-      if (latChanged || lngChanged) {
-        draggablePinRef.current.updatePosition(
-          draggablePosition.lat,
-          draggablePosition.lng,
-        )
+      // Only update position if it changed externally (e.g. form field edit)
+      // and the user is not currently dragging the pin
+      if (!isDraggingRef.current) {
+        const current = draggablePinRef.current.getPosition()
+        const latChanged =
+          Math.abs(current.lat() - draggablePosition.lat) > 1e-9
+        const lngChanged =
+          Math.abs(current.lng() - draggablePosition.lng) > 1e-9
+        if (latChanged || lngChanged) {
+          draggablePinRef.current.updatePosition(
+            draggablePosition.lat,
+            draggablePosition.lng,
+          )
+        }
       }
 
       // Ensure it's on the right map
