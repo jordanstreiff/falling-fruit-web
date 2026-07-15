@@ -6,7 +6,7 @@ import { toast } from 'react-toastify'
 import { setPanoramaReady } from '../../redux/mapSlice'
 import { addLocationWithoutPanorama } from '../../redux/miscSlice'
 import { fetchLocations } from '../../redux/viewChange'
-import { updateLastMapView } from '../../redux/viewportSlice'
+import { setPanoramaCenter } from '../../redux/viewportSlice'
 import throttle from '../../utils/throttle'
 import { useAppHistory } from '../../utils/useAppHistory'
 
@@ -56,8 +56,9 @@ const PanoramaHandler = () => {
   // can detect they've been superseded.
   const connectIdRef = useRef(0)
 
-  // Bounds used on the most recent fetchLocations call. Used to decide whether
-  // a new panorama position still falls within already-fetched data.
+  // Bounds (in panorama-fetch terms) used on the most recent fetchLocations
+  // call. Used to decide whether a new panorama position still falls within
+  // already-fetched data.
   const lastFetchedBoundsRef = useRef(null)
 
   // Track whether street view is currently open so the cleanup function can
@@ -89,6 +90,9 @@ const PanoramaHandler = () => {
 
     panoramaActiveRef.current = false
     dispatch(setPanoramaReady(false))
+    // Clear the panorama center so the map viewport is restored for subsequent
+    // map-mode fetches.
+    dispatch(setPanoramaCenter(null))
   }
 
   // Cleans up listeners without hiding the panorama.
@@ -176,44 +180,41 @@ const PanoramaHandler = () => {
     panoramaActiveRef.current = true
     dispatch(setPanoramaReady(true))
 
+    // Set the initial panorama center so fetchMapLocations uses it immediately.
+    const initialCenter = { lat: panoLatLng.lat(), lng: panoLatLng.lng() }
+    dispatch(setPanoramaCenter(initialCenter))
+    lastFetchedBoundsRef.current = null
+    dispatch(fetchLocations())
+
     const handlePositionChanged = throttle(() => {
       const pos = panorama.getPosition()
       if (!pos) {
         return
       }
       const newCenter = { lat: pos.lat(), lng: pos.lng() }
-      const zoom = googleMap.getZoom()
 
-      // Always compute fresh bounds from the current map viewport so that
-      // updateLastMapView (used for marker label filtering) stays accurate.
-      const mapBounds = googleMap.getBounds()
-      let bounds
-      if (mapBounds) {
-        const ne = mapBounds.getNorthEast()
-        const sw = mapBounds.getSouthWest()
-        const latSpan = (ne.lat() - sw.lat()) / 2
-        const lngSpan = (ne.lng() - sw.lng()) / 2
-        bounds = {
-          north: newCenter.lat + latSpan,
-          south: newCenter.lat - latSpan,
-          east: newCenter.lng + lngSpan,
-          west: newCenter.lng - lngSpan,
-        }
-      }
+      // Update the panorama center in the store. fetchMapLocations will use
+      // this to build the correct bounding box — no map viewport is touched.
+      dispatch(setPanoramaCenter(newCenter))
 
-      const width = googleMap.getDiv().offsetWidth
-      const height = googleMap.getDiv().offsetHeight
-      const newView = { center: newCenter, zoom, bounds, width, height }
-
-      // Always update the viewport so marker labels react to the new position.
-      dispatch(updateLastMapView(newView))
-      historyRef.current.syncViewToBrowserUrl(newView)
-
-      // Only re-fetch locations when the new position is no longer safely
-      // covered by the bounds used on the previous fetch (i.e. the existing
-      // data may be missing locations within 100 m of the new position).
+      // Only re-fetch when the new position moves outside the area already
+      // covered by the previous fetch.
       if (!centerIsWithinSafeBounds(newCenter, lastFetchedBoundsRef.current)) {
-        lastFetchedBoundsRef.current = bounds ?? null
+        // Record the bounds that this fetch will cover so we can compare
+        // against them on the next position change. We mirror the same radius
+        // used in fetchMapLocations (500 m) expressed as a lat/lng box.
+        const FETCH_RADIUS_METRES = 500
+        const METRES_PER_LAT_DEG = 111_320
+        const latDelta = FETCH_RADIUS_METRES / METRES_PER_LAT_DEG
+        const lngDelta =
+          FETCH_RADIUS_METRES /
+          (METRES_PER_LAT_DEG * Math.cos((newCenter.lat * Math.PI) / 180))
+        lastFetchedBoundsRef.current = {
+          north: newCenter.lat + latDelta,
+          south: newCenter.lat - latDelta,
+          east: newCenter.lng + lngDelta,
+          west: newCenter.lng - lngDelta,
+        }
         dispatch(fetchLocations())
       }
     }, 1000)

@@ -14,13 +14,45 @@ import { addLocationToList, removeLocationFromList } from './saveSlice'
 import { selectParams } from './selectParams'
 import { updateSelection } from './updateSelection'
 
+/**
+ * When Street View is active we fetch locations centred on the panorama
+ * position using a fixed radius (metres), converted to a bounding box.
+ */
+const PANORAMA_FETCH_RADIUS_METRES = 500
+const METRES_PER_LAT_DEG = 111_320
+
+const panoramaBounds = (center) => {
+  const latDelta = PANORAMA_FETCH_RADIUS_METRES / METRES_PER_LAT_DEG
+  const lngDelta =
+    PANORAMA_FETCH_RADIUS_METRES /
+    (METRES_PER_LAT_DEG * Math.cos((center.lat * Math.PI) / 180))
+  return {
+    north: center.lat + latDelta,
+    south: center.lat - latDelta,
+    east: center.lng + lngDelta,
+    west: center.lng - lngDelta,
+  }
+}
+
 export const fetchMapLocations = createAsyncThunk(
   'map/fetchMapLocations',
   async (_, { getState }) => {
     const state = getState()
     const { types, muni } = state.filter
-    const { lastMapView } = state.viewport
-    if (lastMapView) {
+    const { lastMapView, panoramaCenter } = state.viewport
+
+    if (panoramaCenter) {
+      // Street View is active — fetch around the panorama position.
+      const bounds = panoramaBounds(panoramaCenter)
+      // Use a fixed zoom level that gives a reasonable location density.
+      const zoom = 16
+      return await getLocations(
+        selectParams(
+          { types, muni, bounds, zoom, center: panoramaCenter },
+          { limit: 1000 },
+        ),
+      )
+    } else if (lastMapView) {
       const { bounds, zoom, center: _ } = lastMapView
       return await getLocations(
         selectParams(
@@ -39,8 +71,23 @@ export const fetchMapClusters = createAsyncThunk(
   async (_, { getState }) => {
     const state = getState()
     const { types, muni } = state.filter
-    const { lastMapView } = state.viewport
-    if (lastMapView) {
+    const { lastMapView, panoramaCenter } = state.viewport
+
+    if (panoramaCenter) {
+      // Street View is active — clusters don't make sense at street level,
+      // but keep the call consistent; use the panorama bounds.
+      const bounds = panoramaBounds(panoramaCenter)
+      const zoom = 16
+      return await getClusters(
+        selectParams({
+          types,
+          muni,
+          bounds,
+          zoom: zoom + 1,
+          center: panoramaCenter,
+        }),
+      )
+    } else if (lastMapView) {
       const { bounds, zoom, center: _ } = lastMapView
       return await getClusters(
         selectParams({
@@ -93,7 +140,7 @@ const mapSlice = createSlice({
       window.history.pushState({}, '', newUrl)
     },
     /**
-     * Set by PanoramaHandlerNew:
+     * Set by PanoramaHandler:
      *  - true  → panorama is visible and its projection is ready
      *  - false → panorama has been torn down
      */
@@ -162,23 +209,19 @@ const mapSlice = createSlice({
       if (!state.googleMap) {
         return
       }
-      const { north, east, south, west } = state.googleMap.getBounds().toJSON()
 
       if (state.isFilterUpdated) {
         state.locations = action.payload
         state.isFilterUpdated = false
       } else {
-        const locationsInBounds = state.locations.filter(
-          ({ lat, lng }) =>
-            lat <= north && lng <= east && lat >= south && lng >= west,
-        )
+        // Merge: keep locations already in state that are still relevant,
+        // then overlay the freshly fetched ones (they take priority).
         const locationMap = new Map()
 
-        locationsInBounds.forEach((loc) => {
+        state.locations.forEach((loc) => {
           locationMap.set(loc.id, loc)
         })
 
-        // add/overwrite with payload locations (these take priority)
         action.payload.forEach((loc) => {
           locationMap.set(loc.id, loc)
         })

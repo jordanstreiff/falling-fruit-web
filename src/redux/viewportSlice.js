@@ -8,6 +8,13 @@ const viewportSlice = createSlice({
   name: 'viewport',
   initialState: {
     lastMapView: persistentStore.getLastMapView(),
+    /**
+     * When Street View is active this holds the current panorama position
+     * { lat, lng }. Null at all other times.
+     * This is kept separate from lastMapView so that the map's remembered
+     * viewport is never corrupted by panorama movement.
+     */
+    panoramaCenter: null,
   },
   reducers: {
     updateLastMapView: (state, action) => {
@@ -15,7 +22,6 @@ const viewportSlice = createSlice({
        * height and width are set to zero when coming back from list or activity page
        * (if the API was previously loaded but map went off screen)
        */
-      // Hold on to the viewport dimensions so we can use it
       const view = {
         ...action.payload,
         height: action.payload.height || state.lastMapView?.height,
@@ -27,6 +33,13 @@ const viewportSlice = createSlice({
       } catch (error) {
         toast.error(error?.message ?? error)
       }
+    },
+    /**
+     * Called by PanoramaHandler whenever the panorama position changes.
+     * Pass null to clear (i.e. street view closed).
+     */
+    setPanoramaCenter: (state, action) => {
+      state.panoramaCenter = action.payload
     },
   },
   extraReducers: {
@@ -46,6 +59,6 @@ const viewportSlice = createSlice({
   },
 })
 
-export const { updateLastMapView } = viewportSlice.actions
+export const { updateLastMapView, setPanoramaCenter } = viewportSlice.actions
 
 export default viewportSlice.reducer

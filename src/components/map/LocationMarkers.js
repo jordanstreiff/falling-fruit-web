@@ -33,9 +33,9 @@ const LocationMarkers = ({
     onLocationClickRef.current = onLocationClick
   }, [onLocationClick])
 
-  const viewportCenter = useSelector(
-    (state) => state.viewport.lastMapView?.center,
-  )
+  // Use the dedicated panoramaCenter from the viewport slice rather than
+  // lastMapView.center, so that map-mode viewport is never corrupted.
+  const panoramaCenter = useSelector((state) => state.viewport.panoramaCenter)
 
   useEffect(() => {
     if (!googleMap || !getGoogleMaps) {
@@ -54,12 +54,12 @@ const LocationMarkers = ({
 
     const shouldShowLabel = (location) => {
       if (panoramaReady) {
-        if (!viewportCenter) {
+        if (!panoramaCenter) {
           return false
         }
         const dist = approxDistanceMetres(
-          viewportCenter.lat,
-          viewportCenter.lng,
+          panoramaCenter.lat,
+          panoramaCenter.lng,
           location.lat,
           location.lng,
         )
@@ -173,7 +173,7 @@ const LocationMarkers = ({
     showLabels,
     invertColors,
     panoramaReady,
-    viewportCenter,
+    panoramaCenter,
   ])
 
   useEffect(
