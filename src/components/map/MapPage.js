@@ -26,11 +26,11 @@ import GeolocationDot from './GeolocationDot'
 import LocationMarkers from './LocationMarkers'
 import PanoramaHandler from './PanoramaHandler'
 import PinMarkers from './PinMarkers'
+import Place from './Place'
 import {
   AddLocationCentralUnmovablePin,
   EditLocationCentralUnmovablePin,
-} from './Pins'
-import Place from './Place'
+} from './StaticPins'
 import TrackLocationButton from './TrackLocationButton'
 
 const MIN_ZOOM = 1
