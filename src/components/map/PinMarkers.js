@@ -2,11 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 
 import { updatePosition } from '../../redux/locationSlice'
-import {
-  createDraggablePin,
-  createGhostPin,
-  createSelectedPin,
-} from './createPinMarker'
+import { createDraggablePin, createSelectedPin } from './createPinMarker'
 
 const PinMarkers = ({
   googleMap,
@@ -20,7 +16,6 @@ const PinMarkers = ({
 
   const position = useSelector((state) => state.location.position)
 
-  // Only used for the isAdding blue-pin case
   const [draggablePosition, setDraggablePosition] = useState(
     isDesktop ? position : null,
   )
@@ -30,11 +25,10 @@ const PinMarkers = ({
   }, [position, isDesktop])
 
   const selectedPinRef = useRef(null)
-  const ghostPinRef = useRef(null)
   const draggablePinRef = useRef(null)
   const isDraggingRef = useRef(false)
 
-  // ── Selected pin (always solid orange; becomes draggable while editing) ───
+  // ── Selected pin ──────────────────────────────────────────────────────────
   useEffect(() => {
     if (!googleMap || !getGoogleMaps) {
       return
@@ -43,8 +37,8 @@ const PinMarkers = ({
     const google = getGoogleMaps()
 
     if (!selectedLocation) {
+      // Remove pin if no location selected
       if (selectedPinRef.current) {
-        selectedPinRef.current.disableDragging()
         selectedPinRef.current.setMap(null)
         selectedPinRef.current = null
       }
@@ -52,19 +46,20 @@ const PinMarkers = ({
     }
 
     if (!selectedPinRef.current) {
-      // Create a new selected pin (solid orange, static)
-      selectedPinRef.current = createSelectedPin(google, googleMap, {
-        lat: selectedLocation.lat,
-        lng: selectedLocation.lng,
-      })
+      // Create a new selected pin
+      selectedPinRef.current = createSelectedPin(
+        google,
+        googleMap,
+        { lat: selectedLocation.lat, lng: selectedLocation.lng },
+        { isEditing },
+      )
     } else {
-      // Update position only when not being dragged
-      if (!isDraggingRef.current) {
-        selectedPinRef.current.updatePosition(
-          selectedLocation.lat,
-          selectedLocation.lng,
-        )
-      }
+      // Update existing pin
+      selectedPinRef.current.updatePosition(
+        selectedLocation.lat,
+        selectedLocation.lng,
+      )
+      selectedPinRef.current.updateEditingState(isEditing)
 
       // Ensure it's on the right map (e.g. after panorama toggle)
       if (selectedPinRef.current.getMap() !== googleMap) {
@@ -72,87 +67,22 @@ const PinMarkers = ({
       }
     }
 
-    // ── Enable / disable dragging based on isEditing ──────────────────────
-    if (isDesktop && isEditing) {
-      selectedPinRef.current.enableDragging({
-        onDragStart: () => {
-          isDraggingRef.current = true
-        },
-        onDragEnd: (newPosition) => {
-          isDraggingRef.current = false
-          dispatch(updatePosition(newPosition))
-          // Keep ghost pin in place (it marks the original position)
-        },
-      })
-    } else {
-      selectedPinRef.current.disableDragging()
-    }
-
     return () => {
       if (selectedPinRef.current) {
-        selectedPinRef.current.disableDragging()
         selectedPinRef.current.setMap(null)
         selectedPinRef.current = null
       }
     }
-  }, [
-    googleMap,
-    getGoogleMaps,
-    selectedLocation,
-    isEditing,
-    isDesktop,
-    dispatch,
-  ])
+  }, [googleMap, getGoogleMaps, selectedLocation, isEditing])
 
-  // ── Ghost pin (transparent orange, static, shown behind selected pin while editing) ──
+  // ── Draggable pin ─────────────────────────────────────────────────────────
   useEffect(() => {
     if (!googleMap || !getGoogleMaps) {
       return
     }
 
-    const google = getGoogleMaps()
-    const showGhost = isDesktop && isEditing && selectedLocation
-
-    if (!showGhost) {
-      if (ghostPinRef.current) {
-        ghostPinRef.current.setMap(null)
-        ghostPinRef.current = null
-      }
-      return
-    }
-
-    if (!ghostPinRef.current) {
-      // Stamp the ghost at the current (pre-drag) position
-      ghostPinRef.current = createGhostPin(google, googleMap, {
-        lat: selectedLocation.lat,
-        lng: selectedLocation.lng,
-      })
-    } else {
-      // Ensure it's on the right map
-      if (ghostPinRef.current.getMap() !== googleMap) {
-        ghostPinRef.current.setMap(googleMap)
-      }
-    }
-
-    return () => {
-      if (ghostPinRef.current) {
-        ghostPinRef.current.setMap(null)
-        ghostPinRef.current = null
-      }
-    }
-    // Intentionally omit selectedLocation from deps so the ghost stays fixed
-    // at the position it was created at when editing began.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [googleMap, getGoogleMaps, isDesktop, isEditing])
-
-  // ── Draggable adding pin (blue, only when isAdding and no selected pin) ──
-  useEffect(() => {
-    if (!googleMap || !getGoogleMaps) {
-      return
-    }
-
-    const google = getGoogleMaps()
-    const showDraggable = isDesktop && isAdding && draggablePosition
+    const showDraggable =
+      isDesktop && (isEditing || isAdding) && draggablePosition
 
     if (!showDraggable) {
       if (draggablePinRef.current) {
@@ -162,12 +92,16 @@ const PinMarkers = ({
       return
     }
 
+    const google = getGoogleMaps()
+
     if (!draggablePinRef.current) {
+      // Create a new draggable pin
       draggablePinRef.current = createDraggablePin(
         google,
         googleMap,
         { lat: draggablePosition.lat, lng: draggablePosition.lng },
         {
+          isAdding,
           onDragStart: () => {
             isDraggingRef.current = true
           },
@@ -178,7 +112,8 @@ const PinMarkers = ({
         },
       )
     } else {
-      // Only update position if changed externally and not currently dragging
+      // Only update position if it changed externally (e.g. form field edit)
+      // and the user is not currently dragging the pin
       if (!isDraggingRef.current) {
         const current = draggablePinRef.current.getPosition()
         const latChanged =
@@ -209,6 +144,7 @@ const PinMarkers = ({
     googleMap,
     getGoogleMaps,
     isDesktop,
+    isEditing,
     isAdding,
     draggablePosition,
     dispatch,
