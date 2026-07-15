@@ -6,6 +6,7 @@ const miscSlice = createSlice({
     isDesktop: null,
     isEmbed: null,
     locationsWithoutPanorama: {},
+    streetViewOpen: false,
   },
   reducers: {
     layoutChange: (state, action) => {
@@ -15,9 +16,20 @@ const miscSlice = createSlice({
     addLocationWithoutPanorama: (state, action) => {
       state.locationsWithoutPanorama[action.payload] = true
     },
+    openStreetView: (state) => {
+      state.streetViewOpen = true
+    },
+    closeStreetView: (state) => {
+      state.streetViewOpen = false
+    },
   },
 })
 
-export const { addLocationWithoutPanorama, layoutChange } = miscSlice.actions
+export const {
+  addLocationWithoutPanorama,
+  layoutChange,
+  openStreetView,
+  closeStreetView,
+} = miscSlice.actions
 
 export default miscSlice.reducer

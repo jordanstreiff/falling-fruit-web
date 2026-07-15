@@ -1,8 +1,14 @@
 import { Map, StreetView } from '@styled-icons/boxicons-regular'
-import { useSelector } from 'react-redux'
+import { useTranslation } from 'react-i18next'
+import { useDispatch, useSelector } from 'react-redux'
 import { css } from 'styled-components'
 import styled from 'styled-components/macro'
 
+import {
+  addLocationWithoutPanorama,
+  closeStreetView,
+  openStreetView,
+} from '../../redux/miscSlice'
 import IconBesideText from '../ui/IconBesideText'
 
 const DisabledIconBesideText = styled(IconBesideText)`
@@ -19,28 +25,27 @@ const STREET_VIEW_OPTIONS = {
   addressControl: true,
 }
 
-const StreetViewLink = ({ lat, lng, isDisabled }) => {
+const StreetViewLink = ({ lat, lng, locationId, isDisabled }) => {
+  const { t } = useTranslation()
+  const dispatch = useDispatch()
+
   const googleMap = useSelector((state) => state.map.googleMap)
   const getGoogleMaps = useSelector((state) => state.map.getGoogleMaps)
   const googleMaps = getGoogleMaps ? getGoogleMaps() : null
 
-  const getPanorama = () => googleMap?.getStreetView?.() ?? null
+  const isStreetViewOpen = useSelector((state) => state.misc.streetViewOpen)
+  const locationsWithoutPanorama = useSelector(
+    (state) => state.misc.locationsWithoutPanorama,
+  )
 
-  const isStreetViewOpen = (() => {
-    const panorama = getPanorama()
-    if (!panorama) {
-      return false
-    }
-    try {
-      return panorama.getVisible()
-    } catch {
-      return false
-    }
-  })()
+  const noPanorama =
+    locationId != null && locationsWithoutPanorama[locationId] === true
+
+  const getPanorama = () => googleMap?.getStreetView?.() ?? null
 
   const handleOpen = async (event) => {
     event.stopPropagation()
-    if (isDisabled) {
+    if (isDisabled || noPanorama) {
       return
     }
     const panorama = getPanorama()
@@ -56,10 +61,9 @@ const StreetViewLink = ({ lat, lng, isDisabled }) => {
         radius: 50,
       })
     } catch {
-      // Fall back to just setting position without heading if no panorama found
-      panorama.setPosition({ lat, lng })
-      panorama.setOptions(STREET_VIEW_OPTIONS)
-      panorama.setVisible(true)
+      if (locationId != null) {
+        dispatch(addLocationWithoutPanorama(locationId))
+      }
       return
     }
 
@@ -74,6 +78,8 @@ const StreetViewLink = ({ lat, lng, isDisabled }) => {
     panorama.setPov({ heading, pitch: 0 })
     panorama.setOptions(STREET_VIEW_OPTIONS)
     panorama.setVisible(true)
+
+    dispatch(openStreetView())
   }
 
   const handleClose = (event) => {
@@ -83,7 +89,10 @@ const StreetViewLink = ({ lat, lng, isDisabled }) => {
       return
     }
     panorama.setVisible(false)
+    dispatch(closeStreetView())
   }
+
+  const effectivelyDisabled = isDisabled || noPanorama
 
   if (isStreetViewOpen) {
     return (
@@ -97,8 +106,13 @@ const StreetViewLink = ({ lat, lng, isDisabled }) => {
   return (
     <DisabledIconBesideText
       bold
-      onClick={isDisabled ? undefined : handleOpen}
-      disabled={isDisabled}
+      onClick={effectivelyDisabled ? undefined : handleOpen}
+      disabled={effectivelyDisabled}
+      title={
+        noPanorama
+          ? t('error_message.api.street_view_unavailable', { id: locationId })
+          : undefined
+      }
     >
       <StreetView size={20} />
       <p>Google Street View</p>
