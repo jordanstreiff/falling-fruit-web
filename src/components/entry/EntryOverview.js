@@ -1,15 +1,9 @@
-import {
-  Calendar,
-  Data,
-  StreetView,
-  User,
-} from '@styled-icons/boxicons-regular'
+import { Calendar, Data, User } from '@styled-icons/boxicons-regular'
 import { EditAlt, Map, User as UserYou } from '@styled-icons/boxicons-solid'
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
-import { css } from 'styled-components'
 import styled from 'styled-components/macro'
 
 import { MIN_LOCATION_ZOOM } from '../../constants/map'
@@ -23,6 +17,7 @@ import Tags from './overview/Tags'
 import TypesHeader from './overview/TypesHeader'
 import { ReviewButton } from './ReviewButton'
 import ReviewSummary from './ReviewSummary'
+import StreetViewLink from './StreetViewLink'
 import { formatISOString, formatMonth } from './textFormatters'
 import useLocationPane from './useLocationPane'
 
@@ -54,15 +49,6 @@ const Description = styled.section`
   }
 `
 
-const DisabledIconBesideText = styled(IconBesideText)`
-  ${({ disabled }) =>
-    disabled &&
-    css`
-      opacity: 0.5;
-      cursor: not-allowed;
-    `}
-`
-
 const AddressInfo = ({ locationData, onClick }) => (
   <IconBesideText bold onClick={onClick} tabIndex={0}>
     <Map color={theme.secondaryText} size={20} />
@@ -72,23 +58,6 @@ const AddressInfo = ({ locationData, onClick }) => (
     </p>
   </IconBesideText>
 )
-
-const StreetViewInfo = ({ streetViewOpen, isDisabled, onOpen, onClose }) =>
-  streetViewOpen ? (
-    <IconBesideText bold onClick={onClose}>
-      <Map size={20} />
-      <p>Google Maps</p>
-    </IconBesideText>
-  ) : (
-    <DisabledIconBesideText
-      bold
-      onClick={isDisabled ? undefined : onOpen}
-      disabled={isDisabled}
-    >
-      <StreetView size={20} />
-      <p>Google Street View</p>
-    </DisabledIconBesideText>
-  )
 
 const SeasonalityInfo = ({ locationData }) => {
   const { t, i18n } = useTranslation()
@@ -184,6 +153,7 @@ const LastEditedInfo = ({ locationData }) => {
     </IconBesideText>
   )
 }
+
 const ButtonRow = styled.div`
   display: flex;
   flex-direction: row;
@@ -206,12 +176,9 @@ const EntryOverview = () => {
   const typesAccess = useSelector((state) => state.type.typesAccess)
   const history = useAppHistory()
   const { googleMap } = useSelector((state) => state.map)
-  const {
-    streetViewOpen,
-    locationId,
-    location: locationData,
-    reviews,
-  } = useSelector((state) => state.location)
+  const { location: locationData, reviews } = useSelector(
+    (state) => state.location,
+  )
   const isEmbed = useIsEmbed()
   const { locationsWithoutPanorama } = useSelector((state) => state.misc)
   const user = useSelector((state) => state.auth.user)
@@ -251,15 +218,6 @@ const EntryOverview = () => {
     }
   }
 
-  const openStreetView = (event) => {
-    event.stopPropagation()
-    history.push(`/locations/${locationId}/panorama`)
-  }
-  const closeStreetView = (event) => {
-    event.stopPropagation()
-    history.push(`/locations/${locationId}`)
-  }
-
   return (
     <OverviewContainer ref={containerRef}>
       <TypesHeader types={types} openable={drawerFullyOpen || isDesktop} />
@@ -268,11 +226,10 @@ const EntryOverview = () => {
         <p dir="auto">{locationData.description}</p>
 
         <AddressInfo locationData={locationData} onClick={handleAddressClick} />
-        <StreetViewInfo
-          streetViewOpen={streetViewOpen}
+        <StreetViewLink
+          lat={locationData.lat}
+          lng={locationData.lng}
           isDisabled={!!locationsWithoutPanorama[locationData.id]}
-          onOpen={openStreetView}
-          onClose={closeStreetView}
         />
         {hasSeasonality(locationData) && (
           <SeasonalityInfo locationData={locationData} />
@@ -295,4 +252,5 @@ const EntryOverview = () => {
     </OverviewContainer>
   )
 }
+
 export default EntryOverview
