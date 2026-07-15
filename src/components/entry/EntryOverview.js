@@ -230,6 +230,8 @@ const EntryOverview = () => {
           lat={locationData.lat}
           lng={locationData.lng}
           isDisabled={!!locationsWithoutPanorama[locationData.id]}
+          drawerFullyOpen={drawerFullyOpen}
+          setPaneDrawerToLowPosition={setPaneDrawerToLowPosition}
         />
         {hasSeasonality(locationData) && (
           <SeasonalityInfo locationData={locationData} />

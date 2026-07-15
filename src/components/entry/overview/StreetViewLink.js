@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { css } from 'styled-components'
 import styled from 'styled-components/macro'
 
+import { MIN_LOCATION_ZOOM } from '../../../constants/map'
 import {
   addLocationWithoutPanorama,
   closeStreetView,
@@ -25,7 +26,14 @@ const STREET_VIEW_OPTIONS = {
   addressControl: true,
 }
 
-const StreetViewLink = ({ lat, lng, locationId, isDisabled }) => {
+const StreetViewLink = ({
+  lat,
+  lng,
+  locationId,
+  isDisabled,
+  drawerFullyOpen,
+  setPaneDrawerToLowPosition,
+}) => {
   const { t } = useTranslation()
   const dispatch = useDispatch()
 
@@ -90,6 +98,13 @@ const StreetViewLink = ({ lat, lng, locationId, isDisabled }) => {
     }
     panorama.setVisible(false)
     dispatch(closeStreetView())
+
+    googleMap?.panTo({ lat, lng })
+    if (googleMap?.getZoom() < MIN_LOCATION_ZOOM) {
+      googleMap?.setZoom(MIN_LOCATION_ZOOM)
+    } else if (drawerFullyOpen) {
+      setPaneDrawerToLowPosition?.()
+    }
   }
 
   const effectivelyDisabled = isDisabled || noPanorama
