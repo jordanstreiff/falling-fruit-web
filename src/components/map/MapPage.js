@@ -24,7 +24,7 @@ import CloseStreetView from './CloseStreetView'
 import Cluster from './Cluster'
 import GeolocationDot from './GeolocationDot'
 import LocationMarkers from './LocationMarkers'
-import PanoramaHandler from './PanoramaHandler'
+import PanoramaEvents from './PanoramaEvents'
 import PinMarkers from './PinMarkers'
 import Place from './Place'
 import {
@@ -439,7 +439,7 @@ const MapPage = ({ isDesktop }) => {
         </>
       )}
 
-      {googleMap && <PanoramaHandler />}
+      {googleMap && <PanoramaEvents />}
       {showStreetView && <CloseStreetView />}
 
       {googleMap && getGoogleMaps && (
