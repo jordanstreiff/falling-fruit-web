@@ -9,7 +9,6 @@ import { fetchLocations } from '../../redux/viewChange'
 import { updateLastMapView } from '../../redux/viewportSlice'
 import throttle from '../../utils/throttle'
 import { useAppHistory } from '../../utils/useAppHistory'
-import { createSelectedPinMarker } from './createMarker'
 
 const METRES_100_IN_LAT_DEG = 100 / 111_320
 
@@ -53,7 +52,6 @@ const PanoramaHandler = () => {
   // Refs used to clean up listeners and guard against stale async callbacks.
   const projectionListenerRef = useRef(null)
   const positionListenerRef = useRef(null)
-  const selectedPinRef = useRef(null)
   // Incremented each time we start a new connect() so stale async callbacks
   // can detect they've been superseded.
   const connectIdRef = useRef(0)
@@ -73,13 +71,6 @@ const PanoramaHandler = () => {
   // when only the location changes.
   const panoramaActiveRef = useRef(false)
 
-  const removeSelectedPin = () => {
-    if (selectedPinRef.current) {
-      selectedPinRef.current.setMap(null)
-      selectedPinRef.current = null
-    }
-  }
-
   const disconnect = () => {
     // Remove listeners before hiding the panorama.
     if (projectionListenerRef.current && googleMaps) {
@@ -91,8 +82,6 @@ const PanoramaHandler = () => {
       positionListenerRef.current = null
     }
 
-    removeSelectedPin()
-
     if (googleMap) {
       const panorama = googleMap.getStreetView()
       panorama.setVisible(false)
@@ -102,7 +91,7 @@ const PanoramaHandler = () => {
     dispatch(setPanoramaReady(false))
   }
 
-  // Cleans up listeners and the selected pin without hiding the panorama.
+  // Cleans up listeners without hiding the panorama.
   // Used when reconnecting to a new location while staying in street view.
   const disconnectListenersOnly = () => {
     if (projectionListenerRef.current && googleMaps) {
@@ -113,23 +102,6 @@ const PanoramaHandler = () => {
       googleMaps.event.removeListener(positionListenerRef.current)
       positionListenerRef.current = null
     }
-
-    removeSelectedPin()
-  }
-
-  const movePin = () => {
-    if (!googleMap || !googleMaps || !location) {
-      return
-    }
-
-    const panorama = googleMap.getStreetView()
-
-    removeSelectedPin()
-    selectedPinRef.current = createSelectedPinMarker(
-      googleMaps,
-      panorama,
-      location,
-    )
   }
 
   const connect = async () => {
@@ -201,13 +173,6 @@ const PanoramaHandler = () => {
       return
     }
 
-    removeSelectedPin()
-    selectedPinRef.current = createSelectedPinMarker(
-      googleMaps,
-      panorama,
-      location,
-    )
-
     panoramaActiveRef.current = true
     dispatch(setPanoramaReady(true))
 
@@ -262,11 +227,7 @@ const PanoramaHandler = () => {
 
   useEffect(() => {
     if (showStreetView) {
-      if (panoramaActiveRef.current) {
-        movePin()
-      } else {
-        connect()
-      }
+      connect()
     } else {
       disconnect()
     }
