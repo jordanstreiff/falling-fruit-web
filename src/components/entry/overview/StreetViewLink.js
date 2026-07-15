@@ -8,8 +8,8 @@ import {
   addLocationWithoutPanorama,
   closeStreetView,
   openStreetView,
-} from '../../redux/panoramaSlice'
-import IconBesideText from '../ui/IconBesideText'
+} from '../../../redux/panoramaSlice'
+import IconBesideText from '../../ui/IconBesideText'
 
 const DisabledIconBesideText = styled(IconBesideText)`
   ${({ disabled }) =>

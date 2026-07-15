@@ -13,11 +13,11 @@ import { theme } from '../ui/GlobalStyle'
 import IconBesideText from '../ui/IconBesideText'
 import { ReportButton } from './overview/ReportButton'
 import SaveToListButton from './overview/SaveToListButton'
+import StreetViewLink from './overview/StreetViewLink'
 import Tags from './overview/Tags'
 import TypesHeader from './overview/TypesHeader'
 import { ReviewButton } from './ReviewButton'
 import ReviewSummary from './ReviewSummary'
-import StreetViewLink from './StreetViewLink'
 import { formatISOString, formatMonth } from './textFormatters'
 import useLocationPane from './useLocationPane'
 
@@ -180,7 +180,7 @@ const EntryOverview = () => {
     (state) => state.location,
   )
   const isEmbed = useIsEmbed()
-  const { locationsWithoutPanorama } = useSelector((state) => state.misc)
+  const { locationsWithoutPanorama } = useSelector((state) => state.panorama)
   const user = useSelector((state) => state.auth.user)
   const isDesktop = useIsDesktop()
 
