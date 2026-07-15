@@ -39,7 +39,8 @@ export const fetchMapLocations = createAsyncThunk(
   async (_, { getState }) => {
     const state = getState()
     const { types, muni } = state.filter
-    const { lastMapView, panoramaCenter } = state.viewport
+    const { lastMapView } = state.viewport
+    const { panoramaCenter } = state.panorama
 
     if (panoramaCenter) {
       // Street View is active — fetch around the panorama position.
@@ -71,7 +72,8 @@ export const fetchMapClusters = createAsyncThunk(
   async (_, { getState }) => {
     const state = getState()
     const { types, muni } = state.filter
-    const { lastMapView, panoramaCenter } = state.viewport
+    const { lastMapView } = state.viewport
+    const { panoramaCenter } = state.panorama
 
     if (panoramaCenter) {
       // Street View is active — clusters don't make sense at street level,
@@ -114,12 +116,6 @@ const mapSlice = createSlice({
     clusters: [],
     googleMap: null,
     getGoogleMaps: null,
-    /**
-     * True once the Street View panorama has initialised and its projection is
-     * available. Other components (e.g. a panorama marker layer) should wait
-     * for this flag before attempting to attach overlays to the panorama.
-     */
-    panoramaReady: false,
   },
   reducers: {
     setGoogle: (state, action) => {
@@ -130,7 +126,6 @@ const mapSlice = createSlice({
       state.initialView = null
       state.googleMap = null
       state.getGoogleMaps = null
-      state.panoramaReady = false
     },
     setInitialView: (state, action) => {
       state.initialView = action.payload
@@ -138,14 +133,6 @@ const mapSlice = createSlice({
       const newUrl = currentPathWithView(state.initialView)
 
       window.history.pushState({}, '', newUrl)
-    },
-    /**
-     * Set by PanoramaHandler:
-     *  - true  → panorama is visible and its projection is ready
-     *  - false → panorama has been torn down
-     */
-    setPanoramaReady: (state, action) => {
-      state.panoramaReady = action.payload
     },
   },
   extraReducers: {
@@ -254,7 +241,6 @@ const mapSlice = createSlice({
   },
 })
 
-export const { disconnectMap, setGoogle, setInitialView, setPanoramaReady } =
-  mapSlice.actions
+export const { disconnectMap, setGoogle, setInitialView } = mapSlice.actions
 
 export default mapSlice.reducer

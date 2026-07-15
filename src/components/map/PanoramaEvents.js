@@ -1,9 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 
-import { closeStreetView, openStreetView } from '../../redux/miscSlice'
+import {
+  closeStreetView,
+  openStreetView,
+  setPanoramaCenter,
+  setPanoramaReady,
+} from '../../redux/panoramaSlice'
 import { fetchLocations } from '../../redux/viewChange'
-import { setPanoramaCenter } from '../../redux/viewportSlice'
 import throttle from '../../utils/throttle'
 
 const FETCH_RADIUS_METRES = 500
@@ -36,7 +40,6 @@ const centerIsWithinSafeBounds = (center, bounds) => {
  *  - position_changed → setPanoramaCenter + fetchLocations when needed
  *
  * Intentionally deferred for later:
- *  - panoramaReady / projection_changed signalling
  *  - Initial heading / POV setup
  *  - No-panorama error handling
  */
@@ -71,9 +74,11 @@ const PanoramaEvents = () => {
             dispatch(fetchLocations())
           }
           dispatch(openStreetView())
+          dispatch(setPanoramaReady(true))
         } else {
           dispatch(closeStreetView())
           dispatch(setPanoramaCenter(null))
+          dispatch(setPanoramaReady(false))
           lastFetchedBoundsRef.current = null
         }
       },

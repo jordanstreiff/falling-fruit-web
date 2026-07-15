@@ -8,7 +8,7 @@ import {
   addLocationWithoutPanorama,
   closeStreetView,
   openStreetView,
-} from '../../redux/miscSlice'
+} from '../../redux/panoramaSlice'
 import IconBesideText from '../ui/IconBesideText'
 
 const DisabledIconBesideText = styled(IconBesideText)`
@@ -33,9 +33,9 @@ const StreetViewLink = ({ lat, lng, locationId, isDisabled }) => {
   const getGoogleMaps = useSelector((state) => state.map.getGoogleMaps)
   const googleMaps = getGoogleMaps ? getGoogleMaps() : null
 
-  const isStreetViewOpen = useSelector((state) => state.misc.streetViewOpen)
+  const isStreetViewOpen = useSelector((state) => state.panorama.streetViewOpen)
   const locationsWithoutPanorama = useSelector(
-    (state) => state.misc.locationsWithoutPanorama,
+    (state) => state.panorama.locationsWithoutPanorama,
   )
 
   const noPanorama =

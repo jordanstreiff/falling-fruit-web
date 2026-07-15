@@ -26,16 +26,13 @@ const LocationMarkers = ({
   const { types: selectedTypes } = useSelector((state) => state.filter)
   const { mapType } = useSelector((state) => state.settings)
   const invertColors = mapType === MapType.Hybrid
-  const panoramaReady = useSelector((state) => state.map.panoramaReady)
+  const panoramaReady = useSelector((state) => state.panorama.panoramaReady)
+  const panoramaCenter = useSelector((state) => state.panorama.panoramaCenter)
 
   const onLocationClickRef = useRef(onLocationClick)
   useEffect(() => {
     onLocationClickRef.current = onLocationClick
   }, [onLocationClick])
-
-  // Use the dedicated panoramaCenter from the viewport slice rather than
-  // lastMapView.center, so that map-mode viewport is never corrupted.
-  const panoramaCenter = useSelector((state) => state.viewport.panoramaCenter)
 
   useEffect(() => {
     if (!googleMap || !getGoogleMaps) {
