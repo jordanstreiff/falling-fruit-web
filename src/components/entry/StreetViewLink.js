@@ -14,29 +14,11 @@ const DisabledIconBesideText = styled(IconBesideText)`
     `}
 `
 
-/**
- * Shared Street View options to match the pegman drag experience:
- * - enableCloseButton: shows the back arrow to return to the map
- * - addressControl: shows the address bar overlay
- * - showRoadLabels: false suppresses the extra dropped-pin marker that
- *   appears when Street View is opened programmatically
- */
 const STREET_VIEW_OPTIONS = {
   enableCloseButton: true,
   addressControl: true,
-  showRoadLabels: false,
 }
 
-/**
- * Opens or closes the Google Street View panorama directly via the Maps API,
- * replicating the same code-path as dragging the pegman onto the map.
- *
- * - When Street View is currently visible, renders a "Google Maps" link that
- *   closes the panorama.
- * - When Street View is not visible, renders a "Google Street View" link that
- *   opens the panorama centred on the given location.
- * - When the location is known to have no panorama, the link is disabled.
- */
 const StreetViewLink = ({ lat, lng, isDisabled }) => {
   const googleMap = useSelector((state) => state.map.googleMap)
   const getGoogleMaps = useSelector((state) => state.map.getGoogleMaps)
