@@ -460,6 +460,11 @@ const MapPage = ({ isDesktop }) => {
             mapTypeId: mapType,
             disableDefaultUI: true,
             streetViewControl: true,
+            streetViewControlOptions: {
+              position: isRTL
+                ? googleMaps.ControlPosition.RIGHT_BOTTOM
+                : googleMaps.ControlPosition.LEFT_BOTTOM,
+            },
             rotateControlOptions: {
               position: isRTL
                 ? googleMaps.ControlPosition.RIGHT_BOTTOM
