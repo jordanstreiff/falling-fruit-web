@@ -102,14 +102,18 @@ const ConnectLocation = ({
 
   useEffect(() => {
     if (location && `${locationId}` === `${location.id}`) {
+      /*
+       * We redo this effect each time locationId changes
+       * but the component itself could be getting rerendered
+       * (e.g. location to settings and back)
+       * so if data is present in redux, don't fetch
+       * */
       return
     }
     dispatch(
       fetchLocationData({
         locationId,
         isBeingEdited,
-        // isStreetView is still passed so the slice can set its flag, but
-        // actually opening the panorama is now handled by OpenStreetView.
         isStreetView,
         isFromEmbedViewMap: isEmbed,
       }),
@@ -133,6 +137,8 @@ const ConnectLocation = ({
           zoom: 16,
         }
         dispatch(setInitialView(view))
+        // navigate to the page with the new URL
+        // to trigger component reload
         const newUrl = currentPathWithView(view)
         history.push(newUrl)
       }
@@ -166,8 +172,6 @@ const ConnectLocation = ({
   }, [dispatch, isBeingEdited])
 
   useEffect(() => {
-    // Keep Redux in sync with the URL so CloseStreetView and other consumers
-    // know whether we're in street-view mode.
     dispatch(setStreetView(isStreetView))
   }, [dispatch, isStreetView])
 
@@ -189,6 +193,8 @@ const ConnectLocation = ({
       googleMap &&
       !hasCentered
     ) {
+      // On mobile, we need to center the map on the edited location
+      // because the UX involves panning the map under a central pin
       googleMap.setCenter(position)
       if (googleMap.getZoom() < 16) {
         googleMap.setZoom(16)
@@ -205,12 +211,14 @@ const ConnectLocation = ({
   ])
 
   useEffect(() => {
+    // Reset hasCentered when locationId changes
     setHasCentered(false)
   }, [locationId])
 
   const initialUIState = !drawerFullyOpen && !filterOpen && !isBeingEdited
   useEffect(() => {
     if (!initialUIState) {
+      // Opening drawer or filter dismisses any toasts we created
       if (toastIdRef.current) {
         toast.dismiss(toastIdRef.current)
         toastIdRef.current = null
@@ -223,8 +231,19 @@ const ConnectLocation = ({
           style: { width: '100%' },
         },
       )
+      /*
+       * We don't want to toast again after user presses back in the browser
+       * so remove 'success' from URL
+       * the effect will re-run, with isSuccessfullyAdded false this time
+       */
       history.replace(`/locations/${locationId}`)
     } else {
+      /*
+       * Closed drawer, but still on location page
+       * We're probably here after history.replace happened
+       * The user might have closed the toast or be still looking at it
+       * Prepare to close our toast after navigating away if it is still there
+       */
       return () => {
         if (
           window.location.href.indexOf(`/locations/${locationId}`) === -1 &&

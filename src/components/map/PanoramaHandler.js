@@ -1,10 +1,14 @@
 import { useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useDispatch, useSelector } from 'react-redux'
+import { toast } from 'react-toastify'
 
 import { setPanoramaReady } from '../../redux/mapSlice'
+import { addLocationWithoutPanorama } from '../../redux/miscSlice'
 import { fetchLocations } from '../../redux/viewChange'
 import { setPanoramaCenter } from '../../redux/viewportSlice'
 import throttle from '../../utils/throttle'
+import { useAppHistory } from '../../utils/useAppHistory'
 
 const METRES_100_IN_LAT_DEG = 100 / 111_320
 
@@ -26,134 +30,218 @@ const centerIsWithinSafeBounds = (center, bounds) => {
   )
 }
 
-/**
- * Listens for the Google Street View panorama becoming visible (whether opened
- * by OpenStreetView, by the pegman, or any other means) and:
- *   - dispatches setPanoramaReady(true/false)
- *   - dispatches setPanoramaCenter so fetchLocations uses the panorama position
- *   - re-fetches locations when the user walks far enough
- *
- * It does NOT open street view itself — that is OpenStreetView's job.
- */
 const PanoramaHandler = () => {
+  const { t } = useTranslation()
   const dispatch = useDispatch()
+  const history = useAppHistory()
 
   const { googleMap, getGoogleMaps } = useSelector((state) => state.map)
   const googleMaps = getGoogleMaps ? getGoogleMaps() : null
 
-  const visibleListenerRef = useRef(null)
+  const { location, streetViewOpen: showStreetView } = useSelector(
+    (state) => state.location,
+  )
+
+  // Keep a stable ref to history so the position-changed callback never needs
+  // to be a reactive dependency that would re-trigger panorama setup.
+  const historyRef = useRef(history)
+  useEffect(() => {
+    historyRef.current = history
+  }, [history])
+
+  // Refs used to clean up listeners and guard against stale async callbacks.
+  const projectionListenerRef = useRef(null)
   const positionListenerRef = useRef(null)
+  // Incremented each time we start a new connect() so stale async callbacks
+  // can detect they've been superseded.
+  const connectIdRef = useRef(0)
+
+  // Bounds (in panorama-fetch terms) used on the most recent fetchLocations
+  // call. Used to decide whether a new panorama position still falls within
+  // already-fetched data.
   const lastFetchedBoundsRef = useRef(null)
 
-  // Attach / re-attach the visible_changed listener whenever the map or
-  // googleMaps API reference changes.
+  // Track whether street view is currently open so the cleanup function can
+  // decide whether to fully disconnect or just clean up listeners.
+  const showStreetViewRef = useRef(showStreetView)
   useEffect(() => {
-    if (!googleMap || !googleMaps) {
+    showStreetViewRef.current = showStreetView
+  }, [showStreetView])
+
+  // Track whether the panorama is already active so we can skip re-connecting
+  // when only the location changes.
+  const panoramaActiveRef = useRef(false)
+
+  const disconnect = () => {
+    // Remove listeners before hiding the panorama.
+    if (projectionListenerRef.current && googleMaps) {
+      googleMaps.event.removeListener(projectionListenerRef.current)
+      projectionListenerRef.current = null
+    }
+    if (positionListenerRef.current && googleMaps) {
+      googleMaps.event.removeListener(positionListenerRef.current)
+      positionListenerRef.current = null
+    }
+
+    if (googleMap) {
+      const panorama = googleMap.getStreetView()
+      panorama.setVisible(false)
+    }
+
+    panoramaActiveRef.current = false
+    dispatch(setPanoramaReady(false))
+    // Clear the panorama center so the map viewport is restored for subsequent
+    // map-mode fetches.
+    dispatch(setPanoramaCenter(null))
+  }
+
+  // Cleans up listeners without hiding the panorama.
+  // Used when reconnecting to a new location while staying in street view.
+  const disconnectListenersOnly = () => {
+    if (projectionListenerRef.current && googleMaps) {
+      googleMaps.event.removeListener(projectionListenerRef.current)
+      projectionListenerRef.current = null
+    }
+    if (positionListenerRef.current && googleMaps) {
+      googleMaps.event.removeListener(positionListenerRef.current)
+      positionListenerRef.current = null
+    }
+  }
+
+  const connect = async () => {
+    if (!showStreetView || !googleMap || !googleMaps || !location) {
       return
     }
 
+    // Stamp this attempt so we can detect if it's been superseded.
+    connectIdRef.current += 1
+    const myConnectId = connectIdRef.current
+
+    // Reset the last-fetched bounds whenever we start a fresh connection.
+    lastFetchedBoundsRef.current = null
+
     const panorama = googleMap.getStreetView()
+    panorama.setOptions({
+      disableDefaultUI: true,
+      enableCloseButton: false,
+    })
 
-    // ── helpers ──────────────────────────────────────────────────────────────
+    const panoClient = new googleMaps.StreetViewService()
 
-    const attachPositionListener = () => {
-      if (positionListenerRef.current) {
-        googleMaps.event.removeListener(positionListenerRef.current)
-        positionListenerRef.current = null
+    let panoData
+    try {
+      panoData = await panoClient.getPanorama({
+        location: { lat: location.lat, lng: location.lng },
+        radius: 50,
+      })
+    } catch (error) {
+      // Bail if a newer connect/disconnect superseded us.
+      if (connectIdRef.current !== myConnectId) {
+        return
       }
-
-      lastFetchedBoundsRef.current = null
-
-      // Set initial center and kick off first fetch.
-      const pos = panorama.getPosition()
-      if (pos) {
-        const initialCenter = { lat: pos.lat(), lng: pos.lng() }
-        dispatch(setPanoramaCenter(initialCenter))
-        dispatch(fetchLocations())
-      }
-
-      const handlePositionChanged = throttle(() => {
-        const p = panorama.getPosition()
-        if (!p) {
-          return
-        }
-        const newCenter = { lat: p.lat(), lng: p.lng() }
-        dispatch(setPanoramaCenter(newCenter))
-
-        if (
-          !centerIsWithinSafeBounds(newCenter, lastFetchedBoundsRef.current)
-        ) {
-          const FETCH_RADIUS_METRES = 500
-          const METRES_PER_LAT_DEG = 111_320
-          const latDelta = FETCH_RADIUS_METRES / METRES_PER_LAT_DEG
-          const lngDelta =
-            FETCH_RADIUS_METRES /
-            (METRES_PER_LAT_DEG * Math.cos((newCenter.lat * Math.PI) / 180))
-          lastFetchedBoundsRef.current = {
-            north: newCenter.lat + latDelta,
-            south: newCenter.lat - latDelta,
-            east: newCenter.lng + lngDelta,
-            west: newCenter.lng - lngDelta,
-          }
-          dispatch(fetchLocations())
-        }
-      }, 1000)
-
-      positionListenerRef.current = googleMaps.event.addListener(
-        panorama,
-        'position_changed',
-        handlePositionChanged,
+      toast.error(
+        t('error_message.api.street_view_unavailable', { id: location.id }),
       )
+      dispatch(addLocationWithoutPanorama(location.id))
+      history.push(`/locations/${location.id}`)
+      return
     }
 
-    const detachPositionListener = () => {
-      if (positionListenerRef.current) {
-        googleMaps.event.removeListener(positionListenerRef.current)
-        positionListenerRef.current = null
-      }
-      lastFetchedBoundsRef.current = null
+    // Bail if superseded while awaiting the service call.
+    if (connectIdRef.current !== myConnectId) {
+      return
     }
 
-    // ── visible_changed ───────────────────────────────────────────────────────
-
-    const handleVisibleChanged = () => {
-      const isVisible = panorama.getVisible()
-
-      if (isVisible) {
-        dispatch(setPanoramaReady(true))
-        attachPositionListener()
-      } else {
-        dispatch(setPanoramaReady(false))
-        dispatch(setPanoramaCenter(null))
-        detachPositionListener()
-      }
-    }
-
-    // Remove any previous listener before adding a new one.
-    if (visibleListenerRef.current) {
-      googleMaps.event.removeListener(visibleListenerRef.current)
-    }
-    visibleListenerRef.current = googleMaps.event.addListener(
-      panorama,
-      'visible_changed',
-      handleVisibleChanged,
+    const centerLatLng = new googleMaps.LatLng(location.lat, location.lng)
+    const panoLatLng = panoData.data.location.latLng
+    const heading = googleMaps.geometry.spherical.computeHeading(
+      panoLatLng,
+      centerLatLng,
     )
 
-    // If the panorama is already visible when we mount (e.g. hot-reload),
-    // treat it as an open event.
-    if (panorama.getVisible()) {
-      dispatch(setPanoramaReady(true))
-      attachPositionListener()
+    panorama.setPosition(panoLatLng)
+    panorama.setPov({ heading, pitch: 0 })
+    panorama.setVisible(true)
+
+    // Wait for the projection to become available before signalling readiness.
+    await new Promise((resolve) => {
+      projectionListenerRef.current = googleMaps.event.addListenerOnce(
+        panorama,
+        'projection_changed',
+        resolve,
+      )
+    })
+
+    // Bail if superseded while awaiting projection.
+    if (connectIdRef.current !== myConnectId) {
+      return
+    }
+
+    panoramaActiveRef.current = true
+    dispatch(setPanoramaReady(true))
+
+    // Set the initial panorama center so fetchMapLocations uses it immediately.
+    const initialCenter = { lat: panoLatLng.lat(), lng: panoLatLng.lng() }
+    dispatch(setPanoramaCenter(initialCenter))
+    lastFetchedBoundsRef.current = null
+    dispatch(fetchLocations())
+
+    const handlePositionChanged = throttle(() => {
+      const pos = panorama.getPosition()
+      if (!pos) {
+        return
+      }
+      const newCenter = { lat: pos.lat(), lng: pos.lng() }
+
+      // Update the panorama center in the store. fetchMapLocations will use
+      // this to build the correct bounding box — no map viewport is touched.
+      dispatch(setPanoramaCenter(newCenter))
+
+      // Only re-fetch when the new position moves outside the area already
+      // covered by the previous fetch.
+      if (!centerIsWithinSafeBounds(newCenter, lastFetchedBoundsRef.current)) {
+        // Record the bounds that this fetch will cover so we can compare
+        // against them on the next position change. We mirror the same radius
+        // used in fetchMapLocations (500 m) expressed as a lat/lng box.
+        const FETCH_RADIUS_METRES = 500
+        const METRES_PER_LAT_DEG = 111_320
+        const latDelta = FETCH_RADIUS_METRES / METRES_PER_LAT_DEG
+        const lngDelta =
+          FETCH_RADIUS_METRES /
+          (METRES_PER_LAT_DEG * Math.cos((newCenter.lat * Math.PI) / 180))
+        lastFetchedBoundsRef.current = {
+          north: newCenter.lat + latDelta,
+          south: newCenter.lat - latDelta,
+          east: newCenter.lng + lngDelta,
+          west: newCenter.lng - lngDelta,
+        }
+        dispatch(fetchLocations())
+      }
+    }, 1000)
+
+    positionListenerRef.current = googleMaps.event.addListener(
+      panorama,
+      'position_changed',
+      handlePositionChanged,
+    )
+  }
+
+  useEffect(() => {
+    if (showStreetView) {
+      connect()
+    } else {
+      disconnect()
     }
 
     return () => {
-      if (visibleListenerRef.current) {
-        googleMaps.event.removeListener(visibleListenerRef.current)
-        visibleListenerRef.current = null
+      if (showStreetViewRef.current) {
+        disconnectListenersOnly()
+      } else {
+        disconnect()
       }
-      detachPositionListener()
     }
-  }, [googleMap, googleMaps, dispatch]) // eslint-disable-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showStreetView, googleMap, googleMaps, location])
 
   return null
 }
