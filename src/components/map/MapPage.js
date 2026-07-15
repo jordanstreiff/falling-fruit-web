@@ -25,13 +25,13 @@ import Cluster from './Cluster'
 import GeolocationDot from './GeolocationDot'
 import LocationMarkers from './LocationMarkers'
 import PanoramaHandler from './PanoramaHandler'
+import PinMarkers from './PinMarkers'
 import {
   AddLocationCentralUnmovablePin,
   DraggableMapPin,
   EditLocationCentralUnmovablePin,
 } from './Pins'
 import Place from './Place'
-import SelectedLocation from './SelectedLocation'
 import TrackLocationButton from './TrackLocationButton'
 
 const MIN_ZOOM = 1
@@ -448,6 +448,19 @@ const MapPage = ({ isDesktop }) => {
 
       {googleMap && <PanoramaHandler />}
       {showStreetView && <CloseStreetView />}
+
+      {googleMap && getGoogleMaps && (
+        <PinMarkers
+          googleMap={googleMap}
+          getGoogleMaps={getGoogleMaps}
+          selectedLocation={selectedLocation}
+          isEditing={isEditingLocation}
+          isAdding={isAddingLocation}
+          draggablePosition={draggedPosition}
+          isDesktop={isDesktop}
+        />
+      )}
+
       {initialView && (
         <GoogleMapWrapper
           bootstrapURLKeys={{
@@ -531,14 +544,6 @@ const MapPage = ({ isDesktop }) => {
             <GeolocationDot
               lat={geolocation.latitude}
               lng={geolocation.longitude}
-            />
-          )}
-          {selectedLocation && (
-            <SelectedLocation
-              lat={selectedLocation.lat}
-              lng={selectedLocation.lng}
-              selected={isViewingLocation}
-              editing={isEditingLocation}
             />
           )}
           {place &&
