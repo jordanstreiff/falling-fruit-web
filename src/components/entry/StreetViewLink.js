@@ -63,6 +63,7 @@ const StreetViewLink = ({ lat, lng, isDisabled }) => {
     } catch {
       // Fall back to just setting position without heading if no panorama found
       panorama.setPosition({ lat, lng })
+      panorama.setOptions({ enableCloseButton: true })
       panorama.setVisible(true)
       return
     }
@@ -76,6 +77,7 @@ const StreetViewLink = ({ lat, lng, isDisabled }) => {
 
     panorama.setPosition(panoLatLng)
     panorama.setPov({ heading, pitch: 0 })
+    panorama.setOptions({ enableCloseButton: true })
     panorama.setVisible(true)
   }
 
