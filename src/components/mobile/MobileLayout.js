@@ -78,9 +78,6 @@ const shouldDisplayMapPage = (pathname) => {
     match.params.nextSegment === 'edit' &&
     match.params.nextNextSegment === 'position'
 
-  const isViewingPanorama =
-    locationId && match.params.nextSegment === 'panorama'
-
   const isSuccessfullyAdded =
     locationId && match.params.nextSegment === 'success'
 
@@ -88,7 +85,6 @@ const shouldDisplayMapPage = (pathname) => {
     isPlacingNewLocationMarker ||
     isEditingLocationMarker ||
     isViewingLocation ||
-    isViewingPanorama ||
     isSuccessfullyAdded
   )
 }
