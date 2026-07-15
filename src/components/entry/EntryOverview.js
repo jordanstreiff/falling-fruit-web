@@ -17,6 +17,7 @@ import { useAppHistory } from '../../utils/useAppHistory'
 import { useIsDesktop, useIsEmbed } from '../../utils/useBreakpoint'
 import { theme } from '../ui/GlobalStyle'
 import IconBesideText from '../ui/IconBesideText'
+import OpenStreetView from './OpenStreetView'
 import { ReportButton } from './overview/ReportButton'
 import SaveToListButton from './overview/SaveToListButton'
 import Tags from './overview/Tags'
@@ -184,6 +185,7 @@ const LastEditedInfo = ({ locationData }) => {
     </IconBesideText>
   )
 }
+
 const ButtonRow = styled.div`
   display: flex;
   flex-direction: row;
@@ -253,8 +255,12 @@ const EntryOverview = () => {
 
   const openStreetView = (event) => {
     event.stopPropagation()
+    // No longer navigates to /panorama — OpenStreetView component handles it.
+    // We signal intent by pushing a URL that ConnectLocation will pick up as
+    // isStreetView=true so the close button and Redux state still work.
     history.push(`/locations/${locationId}/panorama`)
   }
+
   const closeStreetView = (event) => {
     event.stopPropagation()
     history.push(`/locations/${locationId}`)
@@ -262,6 +268,9 @@ const EntryOverview = () => {
 
   return (
     <OverviewContainer ref={containerRef}>
+      {/* Mount OpenStreetView when the panorama path is active */}
+      {streetViewOpen && <OpenStreetView />}
+
       <TypesHeader types={types} openable={drawerFullyOpen || isDesktop} />
       <Tags locationData={locationData} />
       <Description>
@@ -295,4 +304,5 @@ const EntryOverview = () => {
     </OverviewContainer>
   )
 }
+
 export default EntryOverview

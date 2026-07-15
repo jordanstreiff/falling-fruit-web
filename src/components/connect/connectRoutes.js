@@ -59,7 +59,7 @@ const connectRoutes = [
    * ConnectMap
    * why:
    * - the map needs an initial view in Redux to do a first render
-   * - the URL needs to resync if the view is lost from the URLbut the initial view and map are still there (we don't dismount the map on mobile but merely hide it)
+   * - the URL needs to resync if the view is lost from the URL but the initial view and map are still there (we don't dismount the map on mobile but merely hide it)
    *
    * action:
    * - if no initial view in Redux, get the view from URL or default to our chosen location centred on U of Illinois
@@ -99,7 +99,6 @@ const connectRoutes = [
    * - mobile only URL
    * - map needs to know we're in this state rather than generic map state
    *
-   *
    * actions:
    * - if on desktop because of screen resize, go to /locations/new
    * - set a flag in redux
@@ -112,13 +111,17 @@ const connectRoutes = [
    * why:
    * - map marker for editing location position and location form need position info
    * - keep track of starting to edit a location
-   * - keep track of whether user wants street view
+   * - keep track of whether user wants street view (for Redux state / close button)
    * - on mobile, we need to center the map on the edited location because the UX involves panning the map on central pin
    * - on mobile, we need to disable the drawer when arriving from list view
    * - on mobile, the drawer needs the user scrolling up and down
    * - on desktop, clicking location from a settings page should make 'back' go to settings instead of map
    * - location-specific context should reset when going from one location to another
    * - two way binding between URL and initialView like in ConnectMap, but with center of location as fallback
+   *
+   * Note: actually opening street view is handled by OpenStreetView (mounted from
+   * EntryOverview when isStreetView is true). PanoramaHandler listens for the
+   * panorama becoming visible regardless of how it was opened.
    *
    * actions:
    * - fetch data from backend
