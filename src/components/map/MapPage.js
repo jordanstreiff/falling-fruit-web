@@ -20,7 +20,6 @@ import Share from '../share/Share'
 import ShareIconButton from '../share/ShareIconButton'
 import { AddLocationMobile } from '../ui/AddLocation'
 import LoadingIndicator from '../ui/LoadingIndicator'
-import CloseStreetView from './CloseStreetView'
 import Cluster from './Cluster'
 import GeolocationDot from './GeolocationDot'
 import LocationMarkers from './LocationMarkers'
@@ -220,7 +219,6 @@ const MapPage = ({ isDesktop }) => {
     isBeingEdited: isEditingLocation,
     location: selectedLocationRedux,
     isLoading: locationIsLoading,
-    streetViewOpen: showStreetView,
     isBeingInitializedMobile,
   } = useSelector((state) => state.location)
   const { mapType, overlay, labelVisibility, showBusinesses } = useSelector(
@@ -340,13 +338,9 @@ const MapPage = ({ isDesktop }) => {
       if (isDesktop && pathname.includes('/settings')) {
         dispatch(setFromSettings(true))
       }
-      if (showStreetView) {
-        history.push(`/locations/${location.id}/panorama`)
-      } else {
-        history.push(`/locations/${location.id}?pane=&tab=`)
-      }
+      history.push(`/locations/${location.id}?pane=&tab=`)
     },
-    [isDesktop, pathname, dispatch, history, showStreetView],
+    [isDesktop, pathname, dispatch, history],
   )
 
   useEffect(() => {
@@ -440,7 +434,6 @@ const MapPage = ({ isDesktop }) => {
       )}
 
       {googleMap && <PanoramaEvents />}
-      {showStreetView && <CloseStreetView />}
 
       {googleMap && getGoogleMaps && (
         <PinMarkers
