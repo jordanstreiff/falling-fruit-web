@@ -7,7 +7,8 @@ import { createDraggablePin, createSelectedPin } from './createPinMarker'
 const PinMarkers = ({
   googleMap,
   getGoogleMaps,
-  selectedLocation,
+  selectedLocationLat,
+  selectedLocationLng,
   isEditing,
   isAdding,
   isDesktop,
@@ -36,7 +37,10 @@ const PinMarkers = ({
 
     const google = getGoogleMaps()
 
-    if (!selectedLocation) {
+    const hasSelectedLocation =
+      selectedLocationLat != null && selectedLocationLng != null
+
+    if (!hasSelectedLocation) {
       // Remove pin if no location selected
       if (selectedPinRef.current) {
         selectedPinRef.current.setMap(null)
@@ -50,14 +54,14 @@ const PinMarkers = ({
       selectedPinRef.current = createSelectedPin(
         google,
         googleMap,
-        { lat: selectedLocation.lat, lng: selectedLocation.lng },
+        { lat: selectedLocationLat, lng: selectedLocationLng },
         { isEditing },
       )
     } else {
       // Update existing pin
       selectedPinRef.current.updatePosition(
-        selectedLocation.lat,
-        selectedLocation.lng,
+        selectedLocationLat,
+        selectedLocationLng,
       )
       selectedPinRef.current.updateEditingState(isEditing)
 
@@ -73,7 +77,13 @@ const PinMarkers = ({
         selectedPinRef.current = null
       }
     }
-  }, [googleMap, getGoogleMaps, selectedLocation, isEditing])
+  }, [
+    googleMap,
+    getGoogleMaps,
+    selectedLocationLat,
+    selectedLocationLng,
+    isEditing,
+  ])
 
   // ── Draggable pin ─────────────────────────────────────────────────────────
   useEffect(() => {

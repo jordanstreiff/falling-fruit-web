@@ -446,7 +446,8 @@ const MapPage = ({ isDesktop }) => {
         <PinMarkers
           googleMap={googleMap}
           getGoogleMaps={getGoogleMaps}
-          selectedLocation={selectedLocation}
+          selectedLocationLat={selectedLocation?.lat}
+          selectedLocationLng={selectedLocation?.lng}
           isEditing={isEditingLocation}
           isAdding={isAddingLocation}
           isDesktop={isDesktop}
