@@ -18,29 +18,16 @@ const pinSvgDataUri = (color) => {
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`
 }
 
-/**
- * Pin colors derived from the app theme.
- *
- * - Viewing (selected, not editing): blue
- * - Editing an existing location:    orange
- * - Adding a new location:           blue
- */
-const PIN_COLORS = {
-  selected: theme.blue,
-  editing: theme.orange,
-  adding: theme.blue,
-}
-
 const getSelectedPinIcon = (google, isEditing) => ({
-  url: pinSvgDataUri(isEditing ? PIN_COLORS.editing : PIN_COLORS.selected),
+  url: pinSvgDataUri(isEditing ? theme.transparentOrange : theme.orange),
   scaledSize: new google.Size(48, 48),
   anchor: new google.Point(24, 44),
 })
 
 const getDraggablePinIcon = (google, isAdding) => ({
-  url: pinSvgDataUri(isAdding ? PIN_COLORS.adding : PIN_COLORS.editing),
-  scaledSize: new google.Size(57, 57),
-  anchor: new google.Point(28, 52),
+  url: pinSvgDataUri(isAdding ? theme.blue : theme.orange),
+  scaledSize: new google.Size(48, 48),
+  anchor: new google.Point(24, 44),
 })
 
 /**

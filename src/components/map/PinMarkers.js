@@ -4,26 +4,6 @@ import { useDispatch, useSelector } from 'react-redux'
 import { updatePosition } from '../../redux/locationSlice'
 import { createDraggablePin, createSelectedPin } from './createPinMarker'
 
-/**
- * PinMarkers manages the selected-location pin and the draggable editing pin
- * as native Google Maps markers (not overlays).
- *
- * - Selected pin: shown whenever a location is selected (viewing or editing).
- *   Changes appearance based on editing state.
- * - Draggable pin: shown on desktop when adding or editing a location.
- *   Fires redux updatePosition on drag end only.
- *
- * The central immovable pin (mobile add/edit) and the tooltip remain as
- * overlay components and are NOT managed here.
- *
- * Props:
- *   googleMap       - google.maps.Map instance
- *   getGoogleMaps   - function returning the Google Maps API object
- *   selectedLocation - { lat, lng, id, ... } or null
- *   isEditing       - bool: location is being edited
- *   isAdding        - bool: location is being added
- *   isDesktop       - bool
- */
 const PinMarkers = ({
   googleMap,
   getGoogleMaps,
